@@ -1,10 +1,9 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import type { Product } from '@/lib/types'
-import '@/app/estoque/estoque.css'
+import './estoque.css'
 
 type FilterType = 'todos' | 'insumo' | 'revenda' | 'critico'
 type InputUnit = 'g' | 'kg' | 'ml' | 'l' | 'un'
@@ -105,7 +104,7 @@ export default function EstoquePage() {
   const [search, setSearch] = useState('')
   const [filterType, setFilterType] = useState<FilterType>('todos')
 
-  // Modal: Novo Produto
+  // Pop-up: Novo Produto / Insumo
   const [showNewModal, setShowNewModal] = useState(false)
   const [savingNew, setSavingNew] = useState(false)
   const [newName, setNewName] = useState('')
@@ -118,18 +117,18 @@ export default function EstoquePage() {
   const [newPriceInput, setNewPriceInput] = useState('')
   const [newNotes, setNewNotes] = useState('')
 
-  // Modal: Remover Produto (1 ou vários)
+  // Pop-up: Remover Produto (1 ou vários)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [deleteTargetIds, setDeleteTargetIds] = useState<string[]>([])
   const [deleteMode, setDeleteMode] = useState<'inativar' | 'excluir'>('inativar')
   const [deletingProduct, setDeletingProduct] = useState(false)
 
-  // Modal: Resgatar Produtos Ocultos
+  // Pop-up: Resgatar Produtos Ocultos
   const [showRestoreModal, setShowRestoreModal] = useState(false)
   const [restoreSelectedIds, setRestoreSelectedIds] = useState<string[]>([])
   const [restoringProducts, setRestoringProducts] = useState(false)
 
-  // Modal: Registrar Compra (Entrada)
+  // Pop-up: Registrar Compra (Entrada)
   const [purchaseProduct, setPurchaseProduct] = useState<Product | null>(null)
   const [savingPurchase, setSavingPurchase] = useState(false)
   const [purchaseInputUnit, setPurchaseInputUnit] = useState<InputUnit>('kg')
@@ -138,13 +137,31 @@ export default function EstoquePage() {
   const [purchasePriceInput, setPurchasePriceInput] = useState('')
   const [purchaseNotes, setPurchaseNotes] = useState('')
 
-  // Modal: Ajuste / Perda
+  // Pop-up: Ajuste / Perda
   const [adjustProduct, setAdjustProduct] = useState<Product | null>(null)
   const [savingAdjust, setSavingAdjust] = useState(false)
   const [adjustType, setAdjustType] = useState<'ajuste' | 'perda'>('perda')
   const [adjustInputUnit, setAdjustInputUnit] = useState<InputUnit>('kg')
   const [adjustQtyInput, setAdjustQtyInput] = useState('')
   const [adjustNotes, setAdjustNotes] = useState('')
+
+  function closeAllPopups() {
+    setShowNewModal(false)
+    setShowDeleteModal(false)
+    setShowRestoreModal(false)
+    setPurchaseProduct(null)
+    setAdjustProduct(null)
+  }
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        closeAllPopups()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
 
   async function loadProducts() {
     setLoading(true)
@@ -351,7 +368,7 @@ export default function EstoquePage() {
     setNewPriceInput('')
     setNewPriceMode('total')
     setNewNotes('')
-    notifySuccess('Produto cadastrado com sucesso!')
+    notifySuccess('Produto/insumo cadastrado com sucesso!')
     loadProducts()
   }
 
@@ -575,67 +592,50 @@ export default function EstoquePage() {
   }
 
   return (
-    <div className="estoque-page">
-      <div className="estoque-container">
-        {/* Navegação rápida da marca */}
-        <div className="estoque-topbar">
-          <div className="estoque-brand">
-            <span className="estoque-brand-dot" />
-            <span className="estoque-brand-name">WI CAKES</span>
-            <span className="estoque-brand-sub">
-              • Bolos · Doces · Salgados · Pizzas
-            </span>
-          </div>
-
-          <nav className="estoque-nav">
-            <Link href="/estoque" className="estoque-nav-link estoque-nav-link--active">
-              Estoque
-            </Link>
-            <Link href="/receitas" className="estoque-nav-link">
-              Receitas
-            </Link>
-          </nav>
-        </div>
-
+    <div className="wicakes-estoque">
+      <div className="estoque-shell">
         {/* Cabeçalho */}
-        <div className="estoque-header">
+        <div className="estoque-head">
           <div>
-            <h1 className="estoque-title">Controle de Estoque</h1>
-            <p className="estoque-subtitle">
-              Informe quantidades em kg/g, L/ml ou un e escolha informar o valor total ou o preço por kg/L.
+            <h1 className="estoque-heading">Controle de Estoque</h1>
+            <p className="estoque-desc">
+              Gerencie insumos e revenda com cálculo automático de custo médio e alertas de estoque mínimo.
             </p>
           </div>
 
-          <div className="estoque-actions">
+          <div className="estoque-toolbar-actions">
             <button
+              type="button"
               onClick={() => {
                 setNewBaseUnit('g')
                 setNewInputUnit('kg')
                 setNewPriceMode('total')
                 setShowNewModal(true)
               }}
-              className="btn btn-primary"
+              className="eq-btn eq-btn--primary"
             >
-              + Novo Produto
+              + Novo Produto / Insumo
             </button>
 
             <button
+              type="button"
               onClick={openDeleteModal}
               disabled={products.length === 0}
-              className="btn btn-danger-outline"
+              className="eq-btn eq-btn--danger-outline"
             >
               {selectedIds.length > 0
-                ? `Remover Produto (${selectedIds.length})`
+                ? `Remover (${selectedIds.length})`
                 : 'Remover Produto'}
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 setRestoreSelectedIds(hiddenProducts.map((p) => p.id))
                 setShowRestoreModal(true)
               }}
               disabled={hiddenProducts.length === 0}
-              className="btn btn-gold-outline"
+              className="eq-btn eq-btn--gold-outline"
             >
               Resgatar Ocultos ({hiddenProducts.length})
             </button>
@@ -643,58 +643,56 @@ export default function EstoquePage() {
         </div>
 
         {/* Alertas */}
-        {error && <div className="alert alert-error">{error}</div>}
-        {successMsg && <div className="alert alert-success">{successMsg}</div>}
+        {error && <div className="eq-banner eq-banner--error">{error}</div>}
+        {successMsg && <div className="eq-banner eq-banner--success">{successMsg}</div>}
 
-        {/* Cards de Resumo */}
-        <div className="estoque-summary-grid">
-          <div className="summary-card">
-            <p className="summary-label">Itens Ativos</p>
-            <p className="summary-value">{summary.totalItems}</p>
-            <p className="summary-helper">Insumos e produtos de revenda</p>
+        {/* KPIs */}
+        <div className="estoque-kpis">
+          <div className="kpi-box">
+            <p className="kpi-title">Itens Ativos</p>
+            <p className="kpi-num">{summary.totalItems}</p>
+            <p className="kpi-caption">Insumos e produtos de revenda</p>
           </div>
 
           <div
             onClick={() => setFilterType(filterType === 'critico' ? 'todos' : 'critico')}
-            className={`summary-card summary-card--clickable ${
-              summary.criticalItems > 0 ? 'summary-card--critical' : ''
+            className={`kpi-box kpi-box--interactive ${
+              summary.criticalItems > 0 ? 'kpi-box--critical' : ''
             }`}
           >
-            <p className="summary-label">Abaixo / No Mínimo</p>
+            <p className="kpi-title">Abaixo / No Mínimo</p>
             <p
-              className={`summary-value ${
-                summary.criticalItems > 0 ? 'summary-value--alert' : 'summary-value--ok'
+              className={`kpi-num ${
+                summary.criticalItems > 0 ? 'kpi-num--danger' : 'kpi-num--gold'
               }`}
             >
               {summary.criticalItems}
             </p>
-            <p className="summary-helper">
+            <p className="kpi-caption">
               {summary.criticalItems > 0
                 ? 'Clique para filtrar itens críticos'
                 : 'Nenhum item em alerta no momento'}
             </p>
           </div>
 
-          <div className="summary-card summary-card--gold">
-            <p className="summary-label">Valor Total em Estoque</p>
-            <p className="summary-value summary-value--gold">
-              {formatBRL(summary.totalValue)}
-            </p>
-            <p className="summary-helper">Baseado no custo médio atual</p>
+          <div className="kpi-box kpi-box--gold">
+            <p className="kpi-title">Valor Total em Estoque</p>
+            <p className="kpi-num kpi-num--gold">{formatBRL(summary.totalValue)}</p>
+            <p className="kpi-caption">Baseado no custo médio atual</p>
           </div>
         </div>
 
         {/* Busca e Filtros */}
-        <div className="estoque-toolbar">
+        <div className="estoque-filter-bar">
           <input
             type="text"
-            placeholder="Buscar produto por nome (ex: calabresa, mussarela)..."
+            placeholder="Buscar produto ou insumo por nome..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="estoque-search"
+            className="estoque-search-input"
           />
 
-          <div className="estoque-filters">
+          <div className="estoque-pill-group">
             {(
               [
                 { id: 'todos', label: 'Todos' },
@@ -705,8 +703,11 @@ export default function EstoquePage() {
             ).map((tab) => (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setFilterType(tab.id)}
-                className={`filter-btn ${filterType === tab.id ? 'filter-btn--active' : ''}`}
+                className={`estoque-pill ${
+                  filterType === tab.id ? 'estoque-pill--active' : ''
+                }`}
               >
                 {tab.label}
               </button>
@@ -714,40 +715,40 @@ export default function EstoquePage() {
           </div>
         </div>
 
-        {/* Tabela de Produtos */}
-        <div className="estoque-table-card">
+        {/* Tabela */}
+        <div className="estoque-panel">
           {loading ? (
-            <div className="estoque-empty">
-              <p className="estoque-empty-sub">Carregando estoque...</p>
+            <div className="estoque-empty-state">
+              <p className="estoque-empty-copy">Carregando estoque...</p>
             </div>
           ) : filteredProducts.length === 0 ? (
-            <div className="estoque-empty">
-              <p className="estoque-empty-title">Nenhum produto encontrado</p>
-              <p className="estoque-empty-sub">
-                Cadastre um novo produto no botão acima, resgate um item oculto ou limpe os filtros.
+            <div className="estoque-empty-state">
+              <p className="estoque-empty-heading">Nenhum produto encontrado</p>
+              <p className="estoque-empty-copy">
+                Cadastre um novo insumo/produto, resgate um item oculto ou ajuste os filtros.
               </p>
             </div>
           ) : (
-            <div className="estoque-table-wrap">
-              <table className="estoque-table">
+            <div className="estoque-scroll">
+              <table className="eq-table">
                 <thead>
                   <tr>
-                    <th className="col-check">
+                    <th className="th-check">
                       <input
                         type="checkbox"
                         checked={allFilteredSelected}
                         onChange={toggleSelectAllFiltered}
                         title="Selecionar todos"
-                        className="checkbox-wicakes"
+                        className="eq-check"
                       />
                     </th>
-                    <th>Produto</th>
+                    <th>Produto / Insumo</th>
                     <th>Tipo</th>
                     <th>Estoque Atual</th>
                     <th>Mínimo</th>
                     <th>Custo Médio</th>
                     <th>Valor em Estoque</th>
-                    <th className="col-actions">Ações</th>
+                    <th className="th-right">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -759,35 +760,33 @@ export default function EstoquePage() {
                     const isSelected = selectedIds.includes(product.id)
 
                     const rowClass = isSelected
-                      ? 'row--selected'
+                      ? 'tr--selected'
                       : isCritical
-                      ? 'row--critical'
+                      ? 'tr--critical'
                       : ''
 
                     return (
                       <tr key={product.id} className={rowClass}>
-                        <td className="col-check">
+                        <td className="td-check">
                           <input
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => toggleSelectProduct(product.id)}
-                            className="checkbox-wicakes"
+                            className="eq-check"
                           />
                         </td>
 
                         <td>
-                          <div className="product-name">{product.name}</div>
-                          {product.notes && (
-                            <div className="product-notes">{product.notes}</div>
-                          )}
+                          <div className="item-title">{product.name}</div>
+                          {product.notes && <div className="item-sub">{product.notes}</div>}
                         </td>
 
                         <td>
                           <span
-                            className={`badge-type ${
+                            className={`type-tag ${
                               product.type === 'insumo'
-                                ? 'badge-type--insumo'
-                                : 'badge-type--revenda'
+                                ? 'type-tag--insumo'
+                                : 'type-tag--revenda'
                             }`}
                           >
                             {product.type === 'insumo' ? 'Insumo' : 'Revenda'}
@@ -796,23 +795,20 @@ export default function EstoquePage() {
 
                         <td>
                           <div
-                            className={`stock-qty ${isCritical ? 'stock-qty--critical' : ''}`}
+                            className={`qty-main ${isCritical ? 'qty-main--danger' : ''}`}
                           >
                             {formatFriendlyStock(current, product.unit)}
                           </div>
-                          {isCritical && (
-                            <span className="stock-alert-tag">Repor estoque</span>
-                          )}
+                          {isCritical && <span className="qty-warn">Repor estoque</span>}
                         </td>
 
                         <td>{formatFriendlyStock(min, product.unit)}</td>
-
                         <td>{formatFriendlyCost(avgCost, product.unit)}</td>
+                        <td className="total-col">{formatBRL(current * avgCost)}</td>
 
-                        <td className="stock-value">{formatBRL(current * avgCost)}</td>
-
-                        <td className="col-actions">
+                        <td className="td-right">
                           <button
+                            type="button"
                             onClick={() => {
                               const base = product.unit as 'g' | 'ml' | 'un'
                               setPurchaseProduct(product)
@@ -822,11 +818,12 @@ export default function EstoquePage() {
                               setPurchasePriceInput('')
                               setPurchaseNotes('')
                             }}
-                            className="btn btn-sm-primary"
+                            className="eq-btn eq-btn--sm-wine"
                           >
                             + Compra
                           </button>
                           <button
+                            type="button"
                             onClick={() => {
                               const base = product.unit as 'g' | 'ml' | 'un'
                               setAdjustProduct(product)
@@ -835,7 +832,7 @@ export default function EstoquePage() {
                               setAdjustQtyInput('')
                               setAdjustNotes('')
                             }}
-                            className="btn btn-sm-gold"
+                            className="eq-btn eq-btn--sm-gold"
                           >
                             Ajuste / Perda
                           </button>
@@ -850,40 +847,54 @@ export default function EstoquePage() {
         </div>
       </div>
 
-      {/* MODAL 1: NOVO PRODUTO */}
+      {/* JANELA EXTERNA 1: CADASTRO DE NOVO PRODUTO / INSUMO */}
       {showNewModal && (
-        <div className="modal-backdrop">
-          <div className="modal-card">
-            <div className="modal-header">
-              <h2 className="modal-title">Cadastrar Novo Produto</h2>
+        <div
+          className="popup-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowNewModal(false)
+          }}
+        >
+          <div className="popup-window" role="dialog" aria-modal="true" aria-labelledby="modal-novo-titulo">
+            <div className="popup-head">
+              <div>
+                <h2 id="modal-novo-titulo" className="popup-title">
+                  Cadastrar Novo Produto / Insumo
+                </h2>
+                <p className="popup-subtitle">
+                  Preencha os dados iniciais e a forma de cobrança para calcular o custo médio.
+                </p>
+              </div>
               <button
+                type="button"
                 onClick={() => setShowNewModal(false)}
-                className="modal-close"
+                className="popup-close-btn"
+                aria-label="Fechar janela"
               >
-                Fechar
+                ×
               </button>
             </div>
 
-            <form onSubmit={handleCreateProduct} className="modal-form">
+            <form onSubmit={handleCreateProduct} className="popup-form">
               <div>
-                <label className="form-label">Nome do Produto *</label>
+                <label className="popup-label">Nome do Produto / Insumo *</label>
                 <input
                   type="text"
                   required
-                  placeholder="Ex: Calabresa, Mussarela, Coca-Cola Lata"
+                  placeholder="Ex: Farinha de Trigo, Mussarela, Coca-Cola Lata"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  className="form-control"
+                  className="popup-field"
                 />
               </div>
 
-              <div className="form-grid-3">
+              <div className="popup-row-3">
                 <div>
-                  <label className="form-label">Tipo *</label>
+                  <label className="popup-label">Tipo *</label>
                   <select
                     value={newType}
                     onChange={(e) => setNewType(e.target.value as 'insumo' | 'revenda')}
-                    className="form-control"
+                    className="popup-field"
                   >
                     <option value="insumo">Insumo</option>
                     <option value="revenda">Revenda</option>
@@ -891,7 +902,7 @@ export default function EstoquePage() {
                 </div>
 
                 <div>
-                  <label className="form-label">Medida no Sistema *</label>
+                  <label className="popup-label">Unidade Base *</label>
                   <select
                     value={newBaseUnit}
                     onChange={(e) => {
@@ -902,7 +913,7 @@ export default function EstoquePage() {
                         setNewPriceMode('total')
                       }
                     }}
-                    className="form-control"
+                    className="popup-field"
                   >
                     <option value="g">Peso (g / kg)</option>
                     <option value="ml">Volume (ml / L)</option>
@@ -911,11 +922,11 @@ export default function EstoquePage() {
                 </div>
 
                 <div>
-                  <label className="form-label">Digitar Qtd em *</label>
+                  <label className="popup-label">Digitar Qtd em *</label>
                   <select
                     value={newInputUnit}
                     onChange={(e) => setNewInputUnit(e.target.value as InputUnit)}
-                    className="form-control"
+                    className="popup-field"
                   >
                     {getAllowedInputUnits(newBaseUnit).map((u) => (
                       <option key={u} value={u}>
@@ -934,11 +945,9 @@ export default function EstoquePage() {
                 </div>
               </div>
 
-              <div className="form-grid-2">
+              <div className="popup-row-2">
                 <div>
-                  <label className="form-label">
-                    Quantidade Inicial ({newInputUnit})
-                  </label>
+                  <label className="popup-label">Quantidade Inicial ({newInputUnit})</label>
                   <input
                     type="text"
                     inputMode="decimal"
@@ -947,32 +956,30 @@ export default function EstoquePage() {
                     }
                     value={newStockInput}
                     onChange={(e) => setNewStockInput(e.target.value)}
-                    className="form-control"
+                    className="popup-field"
                   />
                 </div>
 
                 <div>
-                  <label className="form-label">
-                    Estoque Mínimo ({newInputUnit})
-                  </label>
+                  <label className="popup-label">Estoque Mínimo ({newInputUnit})</label>
                   <input
                     type="text"
                     inputMode="decimal"
                     placeholder={newInputUnit === 'kg' ? 'Ex: 1,5' : 'Ex: 5'}
                     value={newMinStockInput}
                     onChange={(e) => setNewMinStockInput(e.target.value)}
-                    className="form-control"
+                    className="popup-field"
                   />
                 </div>
               </div>
 
-              <div className="form-grid-2">
+              <div className="popup-row-2">
                 <div>
-                  <label className="form-label">Como informar o valor? *</label>
+                  <label className="popup-label">Como informar o valor? *</label>
                   <select
                     value={newPriceMode}
                     onChange={(e) => setNewPriceMode(e.target.value as PriceMode)}
-                    className="form-control"
+                    className="popup-field"
                   >
                     <option value="total">Valor total pago (R$)</option>
                     {(newBaseUnit === 'g' || newBaseUnit === 'ml') && (
@@ -985,7 +992,7 @@ export default function EstoquePage() {
                 </div>
 
                 <div>
-                  <label className="form-label">
+                  <label className="popup-label">
                     {newPriceMode === 'total'
                       ? 'Valor Total Pago (R$)'
                       : newPriceMode === 'per_kilo_or_liter'
@@ -1000,16 +1007,16 @@ export default function EstoquePage() {
                     }
                     value={newPriceInput}
                     onChange={(e) => setNewPriceInput(e.target.value)}
-                    className="form-control"
+                    className="popup-field"
                   />
                 </div>
               </div>
 
               {newProductPreview.initialStockBase > 0 && (
-                <div className="preview-box">
+                <div className="popup-summary-card">
                   <strong>Cálculo automático do cadastro:</strong>
                   <div>
-                    • Estoque salvo:{' '}
+                    • Estoque inicial:{' '}
                     <strong>
                       {formatFriendlyStock(newProductPreview.initialStockBase, newBaseUnit)}
                     </strong>
@@ -1028,28 +1035,28 @@ export default function EstoquePage() {
               )}
 
               <div>
-                <label className="form-label">Observações (opcional)</label>
+                <label className="popup-label">Observações (opcional)</label>
                 <input
                   type="text"
                   placeholder="Ex: Peças fracionadas, pacote fechado..."
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
-                  className="form-control"
+                  className="popup-field"
                 />
               </div>
 
-              <div className="modal-footer">
+              <div className="popup-footer">
                 <button
                   type="button"
                   onClick={() => setShowNewModal(false)}
-                  className="btn btn-secondary"
+                  className="eq-btn eq-btn--ghost"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={savingNew}
-                  className="btn btn-primary"
+                  className="eq-btn eq-btn--primary"
                 >
                   {savingNew ? 'Salvando...' : 'Salvar Produto'}
                 </button>
@@ -1059,25 +1066,39 @@ export default function EstoquePage() {
         </div>
       )}
 
-      {/* MODAL REMOVER PRODUTO (1 OU VÁRIOS) */}
+      {/* JANELA EXTERNA 2: REMOVER PRODUTO(S) */}
       {showDeleteModal && (
-        <div className="modal-backdrop">
-          <div className="modal-card">
-            <div className="modal-header">
-              <h2 className="modal-title">Remover Produto(s)</h2>
+        <div
+          className="popup-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowDeleteModal(false)
+          }}
+        >
+          <div className="popup-window" role="dialog" aria-modal="true" aria-labelledby="modal-remover-titulo">
+            <div className="popup-head">
+              <div>
+                <h2 id="modal-remover-titulo" className="popup-title">
+                  Remover Produto(s) / Insumo(s)
+                </h2>
+                <p className="popup-subtitle">
+                  Oculte para preservar o histórico e resgatar depois ou exclua definitivamente.
+                </p>
+              </div>
               <button
+                type="button"
                 onClick={() => setShowDeleteModal(false)}
-                className="modal-close"
+                className="popup-close-btn"
+                aria-label="Fechar janela"
               >
-                Fechar
+                ×
               </button>
             </div>
 
-            <form onSubmit={handleRemoveProducts} className="modal-form">
+            <form onSubmit={handleRemoveProducts} className="popup-form">
               <div>
-                <div className="modal-header">
-                  <label className="form-label">
-                    Produtos selecionados para remoção ({deleteTargetIds.length}) *
+                <div className="popup-select-all-row">
+                  <label className="popup-label" style={{ marginBottom: 0 }}>
+                    Itens selecionados ({deleteTargetIds.length}) *
                   </label>
                   <button
                     type="button"
@@ -1088,7 +1109,7 @@ export default function EstoquePage() {
                           : products.map((p) => p.id)
                       )
                     }
-                    className="modal-close"
+                    className="popup-link-action"
                   >
                     {deleteTargetIds.length === products.length
                       ? 'Desmarcar todos'
@@ -1096,12 +1117,12 @@ export default function EstoquePage() {
                   </button>
                 </div>
 
-                <div className="checklist-box">
+                <div className="popup-checklist">
                   {products.map((p) => {
                     const checked = deleteTargetIds.includes(p.id)
                     return (
-                      <label key={p.id} className="checklist-item">
-                        <div className="checklist-left">
+                      <label key={p.id} className="popup-check-row">
+                        <div className="popup-check-left">
                           <input
                             type="checkbox"
                             checked={checked}
@@ -1112,11 +1133,11 @@ export default function EstoquePage() {
                                   : [...prev, p.id]
                               )
                             }
-                            className="checkbox-wicakes"
+                            className="eq-check"
                           />
-                          <span className="product-name">{p.name}</span>
+                          <span className="item-title">{p.name}</span>
                         </div>
-                        <span className="product-notes">
+                        <span className="item-sub">
                           {formatFriendlyStock(Number(p.current_stock), p.unit)}
                         </span>
                       </label>
@@ -1126,11 +1147,11 @@ export default function EstoquePage() {
               </div>
 
               <div>
-                <label className="form-label">Forma de Remoção</label>
+                <label className="popup-label">Forma de Remoção</label>
                 <select
                   value={deleteMode}
                   onChange={(e) => setDeleteMode(e.target.value as 'inativar' | 'excluir')}
-                  className="form-control"
+                  className="popup-field"
                 >
                   <option value="inativar">
                     Ocultar / Preservar histórico (pode ser resgatado depois)
@@ -1139,18 +1160,18 @@ export default function EstoquePage() {
                 </select>
               </div>
 
-              <div className="modal-footer">
+              <div className="popup-footer">
                 <button
                   type="button"
                   onClick={() => setShowDeleteModal(false)}
-                  className="btn btn-secondary"
+                  className="eq-btn eq-btn--ghost"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={deletingProduct || deleteTargetIds.length === 0}
-                  className="btn btn-danger-solid"
+                  className="eq-btn eq-btn--danger-solid"
                 >
                   {deletingProduct
                     ? 'Removendo...'
@@ -1162,49 +1183,58 @@ export default function EstoquePage() {
         </div>
       )}
 
-      {/* MODAL RESGATAR PRODUTOS OCULTOS */}
+      {/* JANELA EXTERNA 3: RESGATAR PRODUTOS OCULTOS */}
       {showRestoreModal && (
-        <div className="modal-backdrop">
-          <div className="modal-card">
-            <div className="modal-header">
+        <div
+          className="popup-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowRestoreModal(false)
+          }}
+        >
+          <div className="popup-window" role="dialog" aria-modal="true" aria-labelledby="modal-resgatar-titulo">
+            <div className="popup-head">
               <div>
-                <h2 className="modal-title">Resgatar Produtos Ocultos</h2>
-                <p className="modal-subtitle">
-                  Itens ocultados mantêm seu estoque e histórico intactos.
+                <h2 id="modal-resgatar-titulo" className="popup-title">
+                  Resgatar Itens Ocultos
+                </h2>
+                <p className="popup-subtitle">
+                  Itens ocultos mantêm seu saldo de estoque e histórico de movimentações.
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setShowRestoreModal(false)}
-                className="modal-close"
+                className="popup-close-btn"
+                aria-label="Fechar janela"
               >
-                Fechar
+                ×
               </button>
             </div>
 
-            <form onSubmit={handleRestoreProducts} className="modal-form">
+            <form onSubmit={handleRestoreProducts} className="popup-form">
               {hiddenProducts.length === 0 ? (
-                <p className="estoque-empty-sub">Não há produtos ocultos no momento.</p>
+                <p className="estoque-empty-copy">Não há itens ocultos no momento.</p>
               ) : (
-                <div className="checklist-box">
+                <div className="popup-checklist">
                   {hiddenProducts.map((p) => {
                     const checked = restoreSelectedIds.includes(p.id)
                     return (
-                      <label key={p.id} className="checklist-item">
-                        <div className="checklist-left">
+                      <label key={p.id} className="popup-check-row">
+                        <div className="popup-check-left">
                           <input
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleSelectRestore(p.id)}
-                            className="checkbox-wicakes"
+                            className="eq-check"
                           />
                           <div>
-                            <div className="product-name">{p.name}</div>
-                            <div className="product-notes">
+                            <div className="item-title">{p.name}</div>
+                            <div className="item-sub">
                               Custo: {formatFriendlyCost(Number(p.average_cost), p.unit)}
                             </div>
                           </div>
                         </div>
-                        <span className="product-notes">
+                        <span className="item-sub">
                           {formatFriendlyStock(Number(p.current_stock), p.unit)}
                         </span>
                       </label>
@@ -1213,18 +1243,18 @@ export default function EstoquePage() {
                 </div>
               )}
 
-              <div className="modal-footer">
+              <div className="popup-footer">
                 <button
                   type="button"
                   onClick={() => setShowRestoreModal(false)}
-                  className="btn btn-secondary"
+                  className="eq-btn eq-btn--ghost"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={restoringProducts || restoreSelectedIds.length === 0}
-                  className="btn btn-primary"
+                  className="eq-btn eq-btn--primary"
                 >
                   {restoringProducts
                     ? 'Resgatando...'
@@ -1236,24 +1266,33 @@ export default function EstoquePage() {
         </div>
       )}
 
-      {/* MODAL 2: REGISTRAR COMPRA */}
+      {/* JANELA EXTERNA 4: REGISTRAR COMPRA */}
       {purchaseProduct && (
-        <div className="modal-backdrop">
-          <div className="modal-card">
-            <div className="modal-header">
+        <div
+          className="popup-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPurchaseProduct(null)
+          }}
+        >
+          <div className="popup-window" role="dialog" aria-modal="true" aria-labelledby="modal-compra-titulo">
+            <div className="popup-head">
               <div>
-                <h2 className="modal-title">Registrar Compra</h2>
-                <p className="modal-subtitle">{purchaseProduct.name}</p>
+                <h2 id="modal-compra-titulo" className="popup-title">
+                  Registrar Compra
+                </h2>
+                <p className="popup-subtitle">{purchaseProduct.name}</p>
               </div>
               <button
+                type="button"
                 onClick={() => setPurchaseProduct(null)}
-                className="modal-close"
+                className="popup-close-btn"
+                aria-label="Fechar janela"
               >
-                Fechar
+                ×
               </button>
             </div>
 
-            <div className="preview-box preview-box--wine">
+            <div className="popup-summary-card popup-summary-card--wine">
               <div>
                 Estoque atual:{' '}
                 <strong>
@@ -1271,10 +1310,10 @@ export default function EstoquePage() {
               </div>
             </div>
 
-            <form onSubmit={handleSavePurchase} className="modal-form">
-              <div className="form-grid-2">
+            <form onSubmit={handleSavePurchase} className="popup-form">
+              <div className="popup-row-2">
                 <div>
-                  <label className="form-label">Quantidade Comprada *</label>
+                  <label className="popup-label">Quantidade Comprada *</label>
                   <input
                     type="text"
                     inputMode="decimal"
@@ -1288,16 +1327,16 @@ export default function EstoquePage() {
                     }
                     value={purchaseQtyInput}
                     onChange={(e) => setPurchaseQtyInput(e.target.value)}
-                    className="form-control"
+                    className="popup-field"
                   />
                 </div>
 
                 <div>
-                  <label className="form-label">Unidade Digitada *</label>
+                  <label className="popup-label">Unidade Digitada *</label>
                   <select
                     value={purchaseInputUnit}
                     onChange={(e) => setPurchaseInputUnit(e.target.value as InputUnit)}
-                    className="form-control"
+                    className="popup-field"
                   >
                     {getAllowedInputUnits(purchaseProduct.unit as 'g' | 'ml' | 'un').map((u) => (
                       <option key={u} value={u}>
@@ -1316,13 +1355,13 @@ export default function EstoquePage() {
                 </div>
               </div>
 
-              <div className="form-grid-2">
+              <div className="popup-row-2">
                 <div>
-                  <label className="form-label">Como informar o valor? *</label>
+                  <label className="popup-label">Como informar o valor? *</label>
                   <select
                     value={purchasePriceMode}
                     onChange={(e) => setPurchasePriceMode(e.target.value as PriceMode)}
-                    className="form-control"
+                    className="popup-field"
                   >
                     <option value="total">Valor total da compra (R$)</option>
                     {(purchaseProduct.unit === 'g' || purchaseProduct.unit === 'ml') && (
@@ -1337,7 +1376,7 @@ export default function EstoquePage() {
                 </div>
 
                 <div>
-                  <label className="form-label">
+                  <label className="popup-label">
                     {purchasePriceMode === 'total'
                       ? 'Valor Total Pago (R$) *'
                       : purchasePriceMode === 'per_kilo_or_liter'
@@ -1353,13 +1392,13 @@ export default function EstoquePage() {
                     }
                     value={purchasePriceInput}
                     onChange={(e) => setPurchasePriceInput(e.target.value)}
-                    className="form-control"
+                    className="popup-field"
                   />
                 </div>
               </div>
 
               {purchasePreview && (
-                <div className="preview-box">
+                <div className="popup-summary-card">
                   <strong>Prévia após salvar:</strong>
                   <div>
                     • Entrada no estoque:{' '}
@@ -1387,28 +1426,28 @@ export default function EstoquePage() {
               )}
 
               <div>
-                <label className="form-label">Observação / Fornecedor (opcional)</label>
+                <label className="popup-label">Observação / Fornecedor (opcional)</label>
                 <input
                   type="text"
                   placeholder="Ex: Peças 4,5kg + 4,2kg, Atacadão..."
                   value={purchaseNotes}
                   onChange={(e) => setPurchaseNotes(e.target.value)}
-                  className="form-control"
+                  className="popup-field"
                 />
               </div>
 
-              <div className="modal-footer">
+              <div className="popup-footer">
                 <button
                   type="button"
                   onClick={() => setPurchaseProduct(null)}
-                  className="btn btn-secondary"
+                  className="eq-btn eq-btn--ghost"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={savingPurchase || !purchasePreview}
-                  className="btn btn-primary"
+                  className="eq-btn eq-btn--primary"
                 >
                   {savingPurchase ? 'Registrando...' : 'Confirmar Entrada'}
                 </button>
@@ -1418,31 +1457,40 @@ export default function EstoquePage() {
         </div>
       )}
 
-      {/* MODAL 3: AJUSTE OU PERDA */}
+      {/* JANELA EXTERNA 5: AJUSTE OU PERDA */}
       {adjustProduct && (
-        <div className="modal-backdrop">
-          <div className="modal-card modal-card--sm">
-            <div className="modal-header">
+        <div
+          className="popup-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAdjustProduct(null)
+          }}
+        >
+          <div className="popup-window popup-window--compact" role="dialog" aria-modal="true" aria-labelledby="modal-ajuste-titulo">
+            <div className="popup-head">
               <div>
-                <h2 className="modal-title">Ajuste / Perda de Estoque</h2>
-                <p className="modal-subtitle">{adjustProduct.name}</p>
+                <h2 id="modal-ajuste-titulo" className="popup-title">
+                  Ajuste / Perda de Estoque
+                </h2>
+                <p className="popup-subtitle">{adjustProduct.name}</p>
               </div>
               <button
+                type="button"
                 onClick={() => setAdjustProduct(null)}
-                className="modal-close"
+                className="popup-close-btn"
+                aria-label="Fechar janela"
               >
-                Fechar
+                ×
               </button>
             </div>
 
-            <form onSubmit={handleSaveAdjust} className="modal-form">
-              <div className="form-grid-2">
+            <form onSubmit={handleSaveAdjust} className="popup-form">
+              <div className="popup-row-2">
                 <div>
-                  <label className="form-label">Tipo de Movimentação</label>
+                  <label className="popup-label">Tipo de Movimentação</label>
                   <select
                     value={adjustType}
                     onChange={(e) => setAdjustType(e.target.value as 'ajuste' | 'perda')}
-                    className="form-control"
+                    className="popup-field"
                   >
                     <option value="perda">Perda / Descarte</option>
                     <option value="ajuste">Ajuste (+ ou -)</option>
@@ -1450,11 +1498,11 @@ export default function EstoquePage() {
                 </div>
 
                 <div>
-                  <label className="form-label">Unidade Digitada</label>
+                  <label className="popup-label">Unidade Digitada</label>
                   <select
                     value={adjustInputUnit}
                     onChange={(e) => setAdjustInputUnit(e.target.value as InputUnit)}
-                    className="form-control"
+                    className="popup-field"
                   >
                     {getAllowedInputUnits(adjustProduct.unit as 'g' | 'ml' | 'un').map((u) => (
                       <option key={u} value={u}>
@@ -1466,7 +1514,7 @@ export default function EstoquePage() {
               </div>
 
               <div>
-                <label className="form-label">Quantidade ({adjustInputUnit}) *</label>
+                <label className="popup-label">Quantidade ({adjustInputUnit}) *</label>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -1478,33 +1526,33 @@ export default function EstoquePage() {
                   }
                   value={adjustQtyInput}
                   onChange={(e) => setAdjustQtyInput(e.target.value)}
-                  className="form-control"
+                  className="popup-field"
                 />
               </div>
 
               <div>
-                <label className="form-label">Motivo</label>
+                <label className="popup-label">Motivo</label>
                 <input
                   type="text"
                   placeholder="Ex: Apara/sobra, contagem física..."
                   value={adjustNotes}
                   onChange={(e) => setAdjustNotes(e.target.value)}
-                  className="form-control"
+                  className="popup-field"
                 />
               </div>
 
-              <div className="modal-footer">
+              <div className="popup-footer">
                 <button
                   type="button"
                   onClick={() => setAdjustProduct(null)}
-                  className="btn btn-secondary"
+                  className="eq-btn eq-btn--ghost"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={savingAdjust}
-                  className="btn btn-primary"
+                  className="eq-btn eq-btn--primary"
                 >
                   {savingAdjust ? 'Salvando...' : 'Registrar'}
                 </button>
