@@ -1,0 +1,124 @@
+.wicakes-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background-color: rgba(80, 23, 58, 0.96);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid #ebd6d2;
+  box-shadow: 0 2px 8px rgba(58, 30, 36, 0.05);
+}
+
+.wicakes-navbar-inner {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 0.625rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+@media (min-width: 768px) {
+  .wicakes-navbar-inner {
+    padding: 0.75rem 2rem;
+  }
+}
+
+.wicakes-navbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  text-decoration: none;
+}
+
+.wicakes-navbar-dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 9999px;
+  background-color: #8b1538;
+  box-shadow: 0 0 0 3px rgba(139, 21, 56, 0.14);
+}
+
+.wicakes-navbar-title-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.wicakes-navbar-name {
+  font-size: 1.2rem;
+  font-weight: 800;
+  font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #ffffff;
+  line-height: 1.1;
+}
+
+.wicakes-navbar-sub {
+  display: none;
+  font-size: 0.9rem;
+  text-align: center;
+  letter-spacing: 0.1em;
+  font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
+  color: #ffffff;
+  font-weight: 500;
+  margin-top: 0.125rem;
+}
+
+@media (min-width: 640px) {
+  .wicakes-navbar-sub {
+    display: block;
+  }
+}
+
+.wicakes-navbar-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.wicakes-nav-item {
+  border-radius: 0.5rem;
+  padding: 0.425rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid transparent;
+  color: #ffffff;
+  background-color: transparent;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.wicakes-nav-item:hover {
+  background-color: #faf2f0;
+  border-color: #ebd6d2;
+  color: #6e0f2c;
+}
+
+.wicakes-nav-item--active {
+  background-color: #920568;
+  border-color: #8b1538;
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(110, 15, 44, 0.16);
+}
+
+.wicakes-nav-item--active:hover {
+  background-color: #6e0f2c;
+  border-color: #6e0f2c;
+  color: #ffffff;
+}
+
+.wicakes-nav-item--upcoming {
+  opacity: 0.72;
+  border-style: dashed;
+  border-color: #dec7a6;
+  color: #7a4e1d;
+  background-color: #fffbf5;
+}
+
+.wicakes-nav-item--upcoming:hover {
+  opacity: 1;
+  background-color: #f9efe0;
+}
