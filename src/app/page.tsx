@@ -1,39 +1,85 @@
+import Link from 'next/link'
+import Image from 'next/image'
+
+const modules = [
+  {
+    href: '/estoque',
+    title: 'Estoque',
+    description: 'Controle de insumos, produtos de revenda e alertas de estoque crítico.',
+    icon: '📦',
+    ready: true,
+  },
+  {
+    href: '/receitas',
+    title: 'Receitas',
+    description: 'Ficha técnica completa com cálculo automático de custo de produção.',
+    icon: '📝',
+    ready: true,
+  },
+  {
+    href: '/cardapio',
+    title: 'Cardápio',
+    description: 'Produtos disponíveis para venda com preço, custo e margem de lucro.',
+    icon: '🍕',
+    ready: true,
+  },
+  {
+    href: '/pedidos',
+    title: 'Pedidos',
+    description: 'Lançamento de pedidos, cálculo de entrega e controle de produção.',
+    icon: '🛒',
+    ready: true,
+  },
+]
+
 export default function HomePage() {
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Wicakes Delícias</h1>
-        <p className="text-gray-500 mt-1">Sistema de gestão interno</p>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <a
-          href="/estoque"
-          className="bg-white border border-gray-200 rounded-xl p-5 hover:border-amber-500 hover:shadow-md transition group"
-        >
-          <div className="text-2xl mb-2">📦</div>
-          <h2 className="font-semibold text-gray-900 group-hover:text-amber-700">Estoque</h2>
-          <p className="text-sm text-gray-500 mt-1">Controle de insumos e produtos de revenda</p>
-        </a>
-
-        <div className="bg-white border border-gray-200 rounded-xl p-5 opacity-60">
-          <div className="text-2xl mb-2">🛒</div>
-          <h2 className="font-semibold text-gray-900">Pedidos</h2>
-          <p className="text-sm text-gray-500 mt-1">Em breve</p>
+    <div className="home-page">
+      {/* Hero */}
+      <section className="home-hero">
+        <div className="home-hero-content">
+          <div className="home-logo-wrap">
+            <Image
+              src="/favicon.png"
+              alt="WI CAKES"
+              width={120}
+              height={120}
+              priority
+              className="home-logo"
+            />
+          </div>
+          <h1 className="home-title">WI CAKES</h1>
+          <p className="home-subtitle">Sistema de Gestão Interno</p>
+          <p className="home-description">
+            Controle de estoque, receitas, cardápio e pedidos em um só lugar.
+          </p>
         </div>
+      </section>
 
-        <div className="bg-white border border-gray-200 rounded-xl p-5 opacity-60">
-          <div className="text-2xl mb-2">🍕</div>
-          <h2 className="font-semibold text-gray-900">Cardápio</h2>
-          <p className="text-sm text-gray-500 mt-1">Em breve</p>
+      {/* Modules Grid */}
+      <section className="home-modules">
+        <h2 className="home-section-title">Módulos do Sistema</h2>
+        <div className="home-grid">
+          {modules.map((mod) => (
+            <Link
+              key={mod.href}
+              href={mod.href}
+              className={`home-card ${mod.ready ? 'home-card--ready' : 'home-card--soon'}`}
+            >
+              <div className="home-card-icon">{mod.icon}</div>
+              <h3 className="home-card-title">{mod.title}</h3>
+              <p className="home-card-desc">{mod.description}</p>
+              <span className="home-card-action">
+                {mod.ready ? 'Acessar →' : 'Em breve'}
+              </span>
+            </Link>
+          ))}
         </div>
+      </section>
 
-        <div className="bg-white border border-gray-200 rounded-xl p-5 opacity-60">
-          <div className="text-2xl mb-2">📊</div>
-          <h2 className="font-semibold text-gray-900">Dashboard</h2>
-          <p className="text-sm text-gray-500 mt-1">Em breve</p>
-        </div>
-      </div>
+      <footer className="home-footer">
+        <p>WI CAKES Delícias — Gestão interna</p>
+      </footer>
     </div>
   )
 }

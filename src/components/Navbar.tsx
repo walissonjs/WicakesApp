@@ -24,7 +24,7 @@ export default function Navbar() {
   return (
     <header className="wicakes-navbar">
       <div className="wicakes-navbar-inner">
-        <Link href="/estoque" className="wicakes-navbar-brand">
+        <Link href="/" className="wicakes-navbar-brand">
           <span className="wicakes-navbar-dot" />
           <div className="wicakes-navbar-title-wrap">
             <span className="wicakes-navbar-name">WI CAKES</span>
