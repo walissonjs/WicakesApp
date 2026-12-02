@@ -14,7 +14,7 @@ const NAV_ITEMS: NavLinkItem[] = [
   { href: '/estoque', label: 'Estoque', ready: true },
   { href: '/receitas', label: 'Receitas', ready: true },
   { href: '/cardapio', label: 'Cardápio', ready: true },
-  { href: '/pedidos', label: 'Pedidos', ready: false },
+  { href: '/pedidos', label: 'Pedidos', ready: true },
   { href: '/dashboard', label: 'Dashboard', ready: false },
 ]
 
@@ -29,7 +29,7 @@ export default function Navbar() {
           <div className="wicakes-navbar-title-wrap">
             <span className="wicakes-navbar-name">WI CAKES</span>
             <span className="wicakes-navbar-sub">
-              Bolos · Doces · Salgados · Pizzas
+              Delícias
             </span>
           </div>
         </Link>

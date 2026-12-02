@@ -15,6 +15,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR">
+      <link rel="shortcut icon" href="favicon.png" type="image/x-icon" />
       <body>
         <Navbar />
         <main>{children}</main>

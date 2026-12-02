@@ -46,9 +46,10 @@
 }
 
 .wicakes-navbar-name {
-  font-size: 0.875rem;
+  font-size: 1.2rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: #ffffff;
   line-height: 1.1;
@@ -56,7 +57,10 @@
 
 .wicakes-navbar-sub {
   display: none;
-  font-size: 0.6875rem;
+  font-size: 0.9rem;
+  text-align: center;
+  letter-spacing: 0.1em;
+  font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
   color: #ffffff;
   font-weight: 500;
   margin-top: 0.125rem;
