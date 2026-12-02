@@ -458,12 +458,12 @@
 }
 
 .metric-box--suggested {
-  background-color: #fff8ee;
+  background-color: #c9ffb6;
   border: 1px solid #dec7a6;
 }
 
 .metric-box--profit {
-  background-color: #fdf1ee;
+  background-color: #c6f8ff;
   border: 1px solid #e2b8b0;
 }
 
@@ -522,8 +522,8 @@
 .inline-sim-input {
   width: 3rem;
   border-radius: 0.25rem;
-  border: 1px solid #dec7a6;
-  background-color: #ffffff;
+  border: 1px solid #8d6f44;
+  background-color: #f1eaea;
   padding: 0.125rem 0.375rem;
   text-align: center;
   font-weight: 600;
