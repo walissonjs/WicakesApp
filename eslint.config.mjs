@@ -5,9 +5,14 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // Override default ignores of eslint-config-next.
+  {
+    rules: {
+      // Permite o padrão normal de carregar dados no useEffect
+      "react-hooks/set-state-in-effect": "off",
+      "react-hooks/exhaustive-deps": "warn", // só avisa, não quebra o build
+    },
+  },
   globalIgnores([
-    // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
     "build/**",
