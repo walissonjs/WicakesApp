@@ -1,0 +1,139 @@
+/* ===== HOME PAGE ===== */
+.home-page {
+  min-height: calc(100vh - 70px);
+  background: linear-gradient(180deg, #fdf8f7 0%, #f8f0ee 100%);
+}
+
+.home-hero {
+  background: linear-gradient(135deg, #50173a 0%, #7a1f4d 50%, #8b1538 100%);
+  color: white;
+  padding: 3rem 1.5rem 3.5rem;
+  text-align: center;
+}
+
+.home-hero-content {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.home-logo-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1rem;
+}
+
+.home-logo {
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.home-title {
+  font-size: 2.25rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  margin: 0 0 0.25rem;
+}
+
+.home-subtitle {
+  font-size: 1.1rem;
+  opacity: 0.9;
+  margin: 0 0 0.75rem;
+  font-weight: 500;
+}
+
+.home-description {
+  font-size: 0.95rem;
+  opacity: 0.8;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.home-modules {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 3rem;
+}
+
+.home-section-title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #50173a;
+  margin: 0 0 1.5rem;
+  text-align: center;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .home-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 1024px) {
+  .home-grid {
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+  }
+}
+
+.home-card {
+  background: white;
+  border: 1px solid #ebd6d2;
+  border-radius: 16px;
+  padding: 1.5rem 1.25rem;
+  text-decoration: none;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(80, 23, 58, 0.04);
+}
+
+.home-card--ready:hover {
+  border-color: #8b1538;
+  box-shadow: 0 8px 24px rgba(139, 21, 56, 0.12);
+  transform: translateY(-3px);
+}
+
+.home-card-icon {
+  font-size: 2rem;
+  margin-bottom: 0.75rem;
+}
+
+.home-card-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #50173a;
+  margin: 0 0 0.5rem;
+}
+
+.home-card-desc {
+  font-size: 0.875rem;
+  color: #6b5a5e;
+  line-height: 1.45;
+  margin: 0 0 1rem;
+  flex: 1;
+}
+
+.home-card-action {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #8b1538;
+}
+
+.home-card--soon {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.home-footer {
+  text-align: center;
+  padding: 1.5rem;
+  font-size: 0.8rem;
+  color: #9a8589;
+  border-top: 1px solid #ebd6d2;
+}
