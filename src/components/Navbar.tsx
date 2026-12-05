@@ -118,7 +118,11 @@ export default function Navbar() {
   }, [supabase, router])
 
   useEffect(() => {
-    if (!user && pathname && pathname !== '/login') {
+    if (!user && 
+        pathname && 
+        pathname !== '/login'&&
+        pathname !== '/redefinir-senha'
+       ) {
       router.replace('/login')
     }
   }, [user, pathname, router])
