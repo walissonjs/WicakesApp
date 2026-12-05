@@ -117,7 +117,6 @@ export default function Navbar() {
     }
   }, [supabase, router])
 
-  // Se o usuário sair em uma rota protegida, garante redirecionamento imediato para /login
   useEffect(() => {
     if (!user && pathname && pathname !== '/login') {
       router.replace('/login')
@@ -135,51 +134,53 @@ export default function Navbar() {
     router.refresh()
   }
 
-  const isLoginRoute = pathname === '/login'
+  const showNavigationLinks = Boolean(user) && pathname !== '/login'
 
   return (
     <header className="wicakes-navbar">
       <div className="wicakes-navbar-inner">
-        <Link href="/" className="wicakes-navbar-brand">
-          <img src="/Wicakes_logo.webp" alt="Logo Wicakes" className="wicakes-navbar-logo" />
+        <Link href={user ? '/' : '/login'} className="wicakes-navbar-brand">
+          <img src="/Wicakes_logo.webp" alt="Logo WI CAKES" className="wicakes-navbar-logo" />
           <div className="wicakes-navbar-title-wrap">
-            <span className="wicakes-navbar-name">Wicakes</span>
-            <span className="wicakes-navbar-sub">DELÍCIAS</span>
+            <span className="wicakes-navbar-name">WI CAKES</span>
+            <span className="wicakes-navbar-sub">Delícias</span>
           </div>
         </Link>
 
-        <nav className="wicakes-navbar-links" aria-label="Navegação principal">
-          {NAV_ITEMS.map((item) => {
-            const isActive =
-              pathname === item.href ||
-              (item.href !== '/' && pathname?.startsWith(`${item.href}/`))
+        {showNavigationLinks && (
+          <nav className="wicakes-navbar-links" aria-label="Navegação principal">
+            {NAV_ITEMS.map((item) => {
+              const isActive =
+                pathname === item.href ||
+                (item.href !== '/' && pathname?.startsWith(`${item.href}/`))
 
-            const className = isActive
-              ? 'wicakes-nav-item wicakes-nav-item--active'
-              : item.ready
-              ? 'wicakes-nav-item'
-              : 'wicakes-nav-item wicakes-nav-item--upcoming'
+              const className = isActive
+                ? 'wicakes-nav-item wicakes-nav-item--active'
+                : item.ready
+                ? 'wicakes-nav-item'
+                : 'wicakes-nav-item wicakes-nav-item--upcoming'
 
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={className}
-                title={
-                  item.ready
-                    ? `Ir para ${item.label}`
-                    : `${item.label} (próxima etapa)`
-                }
-              >
-                {item.label}
-              </Link>
-            )
-          })}
-        </nav>
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={className}
+                  title={
+                    item.ready
+                      ? `Ir para ${item.label}`
+                      : `${item.label} (próxima etapa)`
+                  }
+                >
+                  {item.label}
+                </Link>
+              )
+            })}
+          </nav>
+        )}
 
-        {!isLoginRoute && user && profileInfo && (
+        {showNavigationLinks && profileInfo && (
           <div className="wicakes-session-box">
-            <div className="wicakes-session-meta" title={user.email || ''}>
+            <div className="wicakes-session-meta" title={user?.email || ''}>
               <span className="wicakes-session-name">{profileInfo.name}</span>
               <span
                 className={`wicakes-session-badge wicakes-session-badge--${profileInfo.roleKey}`}
