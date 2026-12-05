@@ -20,7 +20,25 @@ export default function RedefinirSenhaPage() {
   useEffect(() => {
     let mounted = true
 
-    async function checkSession() {
+    async function initRecovery() {
+      const params = new URLSearchParams(window.location.search)
+      const code = params.get('code')
+
+      if (code) {
+        const { data, error: exchangeError } =
+          await supabase.auth.exchangeCodeForSession(code)
+
+        if (!mounted) return
+
+        if (!exchangeError && data.session) {
+          setHasRecoverySession(true)
+          setCheckingSession(false)
+          // Limpa o ?code= da barra de endereço sem recarregar a página
+          window.history.replaceState({}, '', '/redefinir-senha')
+          return
+        }
+      }
+
       const {
         data: { session },
       } = await supabase.auth.getSession()
@@ -30,7 +48,7 @@ export default function RedefinirSenhaPage() {
       setCheckingSession(false)
     }
 
-    checkSession()
+    initRecovery()
 
     const {
       data: { subscription },

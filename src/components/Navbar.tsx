@@ -25,7 +25,7 @@ const NAV_ITEMS: NavLinkItem[] = [
   { href: '/receitas', label: 'RECEITAS', ready: true },
   { href: '/cardapio', label: 'CARDÁPIO', ready: true },
   { href: '/pedidos', label: 'PEDIDOS', ready: true },
-  { href: '/dashboard', label: 'DASHBOARD', ready: false },
+  { href: '/dashboard', label: 'DASHBOARD', ready: true },
 ]
 
 function mapRoleDisplay(rawRole: unknown): {
@@ -118,7 +118,11 @@ export default function Navbar() {
   }, [supabase, router])
 
   useEffect(() => {
-    if (!user && pathname && pathname !== '/login') {
+    if (!user && 
+        pathname && 
+        pathname !== '/login'&&
+        pathname !== '/redefinir-senha'
+       ) {
       router.replace('/login')
     }
   }, [user, pathname, router])

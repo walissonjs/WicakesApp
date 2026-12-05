@@ -40,7 +40,8 @@ export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
 
   // Rotas públicas
-  const isPublicRoute = pathname === '/login' || '/redefinir-senha'
+  const isPublicRoute = 
+    pathname === '/login' || pathname === '/redefinir-senha'
 
   // Se não está logado e tenta acessar rota protegida → vai para login
   if (!user && !isPublicRoute) {
@@ -50,7 +51,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // Se está logado e tenta acessar /login → redireciona para a home
-  if (user && isPublicRoute) {
+  if (user && pathname === '/login') {
     const url = request.nextUrl.clone()
     url.pathname = '/'
     return NextResponse.redirect(url)
