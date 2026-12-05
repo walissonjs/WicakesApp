@@ -76,14 +76,14 @@ export default function LoginPage() {
       <div className="login-card">
         <div className="login-header">
           <Image
-            src="/logo.webp"
-            alt="WI CAKES"
-            width={80}
-            height={80}
+            src="/Wicakes_logo.webp"
+            alt="Wicakes Delícias"
+            width={120}
+            height={100}
             className="login-logo"
             priority
           />
-          <h1>WI CAKES</h1>
+          <h1>Wicakes</h1>
           <p>Acesso ao sistema de gestão</p>
         </div>
 

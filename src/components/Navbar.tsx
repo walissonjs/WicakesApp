@@ -11,11 +11,11 @@ interface NavLinkItem {
 }
 
 const NAV_ITEMS: NavLinkItem[] = [
-  { href: '/estoque', label: 'Estoque', ready: true },
-  { href: '/receitas', label: 'Receitas', ready: true },
-  { href: '/cardapio', label: 'Cardápio', ready: true },
-  { href: '/pedidos', label: 'Pedidos', ready: true },
-  { href: '/dashboard', label: 'Dashboard', ready: false },
+  { href: '/estoque', label: 'ESTOQUE', ready: true },
+  { href: '/receitas', label: 'RECEITAS', ready: true },
+  { href: '/cardapio', label: 'CARDÁPIO', ready: true },
+  { href: '/pedidos', label: 'PEDIDOS', ready: true },
+  { href: '/dashboard', label: 'DASHBOARD', ready: false },
 ]
 
 export default function Navbar() {
@@ -25,7 +25,7 @@ export default function Navbar() {
     <header className="wicakes-navbar">
       <div className="wicakes-navbar-inner">
         <Link href="/" className="wicakes-navbar-brand">
-          <span className="wicakes-navbar-dot" />
+          <img src="Wicakes_logo.webp" className="wicakes-navbar-logo" />
           <div className="wicakes-navbar-title-wrap">
             <span className="wicakes-navbar-name">WI CAKES</span>
             <span className="wicakes-navbar-sub">
