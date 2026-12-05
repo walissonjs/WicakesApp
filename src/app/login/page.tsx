@@ -73,6 +73,7 @@ export default function LoginPage() {
   }
 
   async function handleRecoverPassword(e: React.FormEvent) {
+    
     e.preventDefault()
     const trimmedEmail = email.trim()
     if (!trimmedEmail) {
