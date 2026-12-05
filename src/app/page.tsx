@@ -48,7 +48,7 @@ export default function HomePage() {
               className="home-logo"
             />
           </div>
-          <h1 className="home-title">WI CAKES</h1>
+          <h1 className="home-title">Wicakes</h1>
           <p className="home-subtitle">Sistema de Gestão Interno</p>
           <p className="home-description">
             Controle de estoque, receitas, cardápio e pedidos em um só lugar.

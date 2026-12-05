@@ -11,6 +11,7 @@ interface NavLinkItem {
 }
 
 const NAV_ITEMS: NavLinkItem[] = [
+  { href: '/login', label: 'INÍCIO', ready: true},
   { href: '/estoque', label: 'ESTOQUE', ready: true },
   { href: '/receitas', label: 'RECEITAS', ready: true },
   { href: '/cardapio', label: 'CARDÁPIO', ready: true },
