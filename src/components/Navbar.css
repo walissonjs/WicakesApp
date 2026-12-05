@@ -32,12 +32,9 @@
   text-decoration: none;
 }
 
-.wicakes-navbar-dot {
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 9999px;
-  background-color: #8b1538;
-  box-shadow: 0 0 0 3px rgba(139, 21, 56, 0.14);
+.wicakes-navbar-logo {
+  width: 5rem;
+  height: 4rem;  
 }
 
 .wicakes-navbar-title-wrap {
@@ -46,7 +43,7 @@
 }
 
 .wicakes-navbar-name {
-  font-size: 1.2rem;
+  font-size: 1.5rem;
   font-weight: 800;
   font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
   letter-spacing: 0.05em;
@@ -57,7 +54,7 @@
 
 .wicakes-navbar-sub {
   display: none;
-  font-size: 0.9rem;
+  font-size: 1rem;
   text-align: center;
   letter-spacing: 0.1em;
   font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
@@ -81,10 +78,11 @@
 
 .wicakes-nav-item {
   border-radius: 0.5rem;
-  padding: 0.425rem 0.75rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  text-decoration: none;
+  padding: 0.35rem 0.5rem;
+  font-size: 1rem;
+  font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  font-weight: 1rem;
+  text-decoration:none;
   border: 1px solid transparent;
   color: #ffffff;
   background-color: transparent;
@@ -94,18 +92,18 @@
 .wicakes-nav-item:hover {
   background-color: #faf2f0;
   border-color: #ebd6d2;
-  color: #6e0f2c;
+  color: #6e0f5e;
 }
 
 .wicakes-nav-item--active {
-  background-color: #920568;
+  background-color: #af1080;
   border-color: #8b1538;
   color: #ffffff;
   box-shadow: 0 1px 2px rgba(110, 15, 44, 0.16);
 }
 
 .wicakes-nav-item--active:hover {
-  background-color: #6e0f2c;
+  background-color: #ff0eb7;
   border-color: #6e0f2c;
   color: #ffffff;
 }

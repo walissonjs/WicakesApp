@@ -424,32 +424,7 @@ export default function CardapioPage() {
   return (
     <div className="cardapio-page">
       <div className="cardapio-container">
-        {/* Barra superior da marca */}
-        <div className="cardapio-topbar">
-          <div className="cardapio-brand">
-            <span className="cardapio-brand-dot" />
-            <span className="cardapio-brand-name">WI CAKES</span>
-            <span className="cardapio-brand-sub">
-              • Bolos · Doces · Salgados · Pizzas
-            </span>
-          </div>
-
-          <nav className="cardapio-nav">
-            <Link href="/estoque" className="cardapio-nav-link">
-              Estoque
-            </Link>
-            <Link href="/receitas" className="cardapio-nav-link">
-              Receitas
-            </Link>
-            <Link
-              href="/cardapio"
-              className="cardapio-nav-link cardapio-nav-link--active"
-            >
-              Cardápio
-            </Link>
-          </nav>
-        </div>
-
+      
         {/* Cabeçalho */}
         <div className="cardapio-header">
           <div>

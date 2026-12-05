@@ -40,10 +40,10 @@ export default function HomePage() {
         <div className="home-hero-content">
           <div className="home-logo-wrap">
             <Image
-              src="/favicon.png"
-              alt="WI CAKES"
-              width={120}
-              height={120}
+              src="/Wicakes_logo.webp"
+              alt="Wicakes Delícias"
+              width={150}
+              height={120}              
               priority
               className="home-logo"
             />
@@ -78,7 +78,9 @@ export default function HomePage() {
       </section>
 
       <footer className="home-footer">
-        <p>WI CAKES Delícias — Gestão interna</p>
+        <p>Wicakes Delícias - Aplicação para Gestão interna</p>
+        <p>© WICAKES DELÍCIAS 2026 | Todos os direitos reservados.</p>
+
       </footer>
     </div>
   )

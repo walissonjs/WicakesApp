@@ -447,26 +447,7 @@ export default function ReceitasPage() {
   return (
     <div className="receitas-page">
       <div className="receitas-container">
-        {/* Navegação rápida da marca */}
-        <div className="receitas-topbar">
-          <div className="receitas-brand">
-            <span className="receitas-brand-dot" />
-            <span className="receitas-brand-name">WI CAKES</span>
-            <span className="receitas-brand-sub">
-              • Bolos · Doces · Salgados · Pizzas
-            </span>
-          </div>
-
-          <nav className="receitas-nav">
-            <Link href="/estoque" className="receitas-nav-link">
-              Estoque
-            </Link>
-            <Link href="/receitas" className="receitas-nav-link receitas-nav-link--active">
-              Receitas
-            </Link>
-          </nav>
-        </div>
-
+        
         {/* Cabeçalho */}
         <div className="receitas-header">
           <div>

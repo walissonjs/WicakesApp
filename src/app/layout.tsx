@@ -3,7 +3,7 @@ import Navbar from '@/components/Navbar'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'WI CAKES — Gestão de Estoque, Receitas e Cardápio',
+  title: 'Wicakes: App de Gestão Interna',
   description:
     'Sistema de gestão para controle de estoque, ficha técnica de receitas, cardápio, pedidos e financeiro.',
 }
