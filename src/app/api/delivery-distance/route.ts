@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
     const originGeo = await geocodeAddress(originAddress)
     if (!originGeo) {
       return NextResponse.json(
-        { error: 'Não foi possível localizar o endereço do ponto comercial da WI CAKES.' },
+        { error: 'Não foi possível localizar o endereço do ponto comercial da Wicakes.' },
         { status: 404 }
       )
     }
