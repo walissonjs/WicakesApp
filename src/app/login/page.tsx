@@ -86,7 +86,7 @@ export default function LoginPage() {
 
     const redirectTo =
       typeof window !== 'undefined'
-        ? `${window.location.origin}/login`
+        ? `${window.location.origin}/redefinir-senha`
         : undefined
 
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(
@@ -102,7 +102,7 @@ export default function LoginPage() {
     }
 
     setInfoMessage(
-      'Se o e-mail estiver cadastrado, enviamos um link para redefinição de senha. Verifique sua caixa de entrada e spam.'
+      'Enviamos o link para redefinição de senha. Verifique sua caixa de entrada ou spam.'
     )
   }
 

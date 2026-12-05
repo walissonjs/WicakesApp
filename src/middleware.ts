@@ -40,7 +40,7 @@ export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
 
   // Rotas públicas
-  const isPublicRoute = pathname === '/login'
+  const isPublicRoute = pathname === '/login' || '/redefinir-senha'
 
   // Se não está logado e tenta acessar rota protegida → vai para login
   if (!user && !isPublicRoute) {
