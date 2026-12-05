@@ -120,3 +120,78 @@
   opacity: 1;
   background-color: #f9efe0;
 }
+
+/* ESTILOS DO BLOCO DE SESSÃO - LOGIN USER */
+.wicakes-session-box {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.wicakes-session-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  background-color: #faf4f3;
+  border: 1px solid #ebd6d2;
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+}
+
+.wicakes-session-name {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #3a1e24;
+  max-width: 140px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wicakes-session-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-radius: 999px;
+  padding: 0.12rem 0.5rem;
+}
+
+.wicakes-session-badge--admin {
+  background-color: #8b1538;
+  color: #ffffff;
+}
+
+.wicakes-session-badge--vendas {
+  background-color: #f8ecd9;
+  color: #7a4e1d;
+  border: 1px solid #dec7a6;
+}
+
+.wicakes-session-badge--producao {
+  background-color: #f3e5e2;
+  color: #5c2333;
+  border: 1px solid #ebd6d2;
+}
+
+.wicakes-logout-btn {
+  border-radius: 0.5rem;
+  border: 1px solid #e6b8b2;
+  background-color: #ffffff;
+  color: #b91c1c;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.38rem 0.7rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.wicakes-logout-btn:hover:not(:disabled) {
+  background-color: #fef2f2;
+  border-color: #dc2626;
+}
+
+.wicakes-logout-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
