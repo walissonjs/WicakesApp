@@ -7,35 +7,40 @@ import type { User } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
 import './Navbar.css'
 
+type RoleKey = 'admin' | 'vendas' | 'producao'
+
 interface NavLinkItem {
   href: string
   label: string
-  ready: boolean
+  roles: RoleKey[] // quem pode ver este item
 }
 
 interface UserProfileInfo {
   name: string
   roleLabel: string
-  roleKey: 'admin' | 'vendas' | 'producao'
+  roleKey: RoleKey
 }
 
 const NAV_ITEMS: NavLinkItem[] = [
-  { href: '/login', label: 'INÍCIO', ready: true },
-  { href: '/estoque', label: 'ESTOQUE', ready: true },
-  { href: '/receitas', label: 'RECEITAS', ready: true },
-  { href: '/cardapio', label: 'CARDÁPIO', ready: true },
-  { href: '/pedidos', label: 'PEDIDOS', ready: true },
-  { href: '/dashboard', label: 'DASHBOARD', ready: true },
+  { href: '/', label: 'INÍCIO', roles: ['admin', 'vendas', 'producao'] },
+  { href: '/estoque', label: 'ESTOQUE', roles: ['admin', 'producao'] },
+  { href: '/receitas', label: 'RECEITAS', roles: ['admin'] },
+  { href: '/cardapio', label: 'CARDÁPIO', roles: ['admin', 'vendas'] },
+  { href: '/pedidos', label: 'PEDIDOS', roles: ['admin', 'vendas', 'producao'] },
+  { href: '/dashboard', label: 'DASHBOARD', roles: ['admin'] },
+  { href: '/usuarios', label: 'USUÁRIOS', roles: ['admin'] },
 ]
 
 function mapRoleDisplay(rawRole: unknown): {
   roleLabel: string
-  roleKey: 'admin' | 'vendas' | 'producao'
+  roleKey: RoleKey
 } {
   const normalized = String(rawRole ?? '').trim().toLowerCase()
+
   if (normalized === 'admin' || normalized === 'administrador') {
     return { roleLabel: 'Admin', roleKey: 'admin' }
   }
+
   if (
     normalized === 'producao' ||
     normalized === 'produção' ||
@@ -43,6 +48,8 @@ function mapRoleDisplay(rawRole: unknown): {
   ) {
     return { roleLabel: 'Produção', roleKey: 'producao' }
   }
+
+  // atendente e qualquer outro → Vendas
   return { roleLabel: 'Vendas', roleKey: 'vendas' }
 }
 
@@ -94,6 +101,7 @@ export default function Navbar() {
       }
 
       const resolvedRole = mapRoleDisplay(profileRow?.role ?? fallbackRole.roleKey)
+
       setProfileInfo({
         name: (profileRow?.full_name as string | null)?.trim() || fallbackName,
         roleLabel: resolvedRole.roleLabel,
@@ -117,16 +125,6 @@ export default function Navbar() {
     }
   }, [supabase, router])
 
-  useEffect(() => {
-    if (!user && 
-        pathname && 
-        pathname !== '/login'&&
-        pathname !== '/redefinir-senha'
-       ) {
-      router.replace('/login')
-    }
-  }, [user, pathname, router])
-
   async function handleLogout() {
     if (loggingOut) return
     setLoggingOut(true)
@@ -138,13 +136,22 @@ export default function Navbar() {
     router.refresh()
   }
 
-  const showNavigationLinks = Boolean(user) && pathname !== '/login'
+  const showNavigationLinks = Boolean(user) && pathname !== '/login' && pathname !== '/redefinir-senha'
+
+  const visibleItems = useMemo(() => {
+    if (!profileInfo) return []
+    return NAV_ITEMS.filter((item) => item.roles.includes(profileInfo.roleKey))
+  }, [profileInfo])
 
   return (
     <header className="wicakes-navbar">
       <div className="wicakes-navbar-inner">
         <Link href={user ? '/' : '/login'} className="wicakes-navbar-brand">
-          <img src="/Wicakes_logo.webp" alt="Logo WI CAKES" className="wicakes-navbar-logo" />
+          <img
+            src="/Wicakes_logo.webp"
+            alt="Logo WI CAKES"
+            className="wicakes-navbar-logo"
+          />
           <div className="wicakes-navbar-title-wrap">
             <span className="wicakes-navbar-name">WI CAKES</span>
             <span className="wicakes-navbar-sub">Delícias</span>
@@ -153,27 +160,21 @@ export default function Navbar() {
 
         {showNavigationLinks && (
           <nav className="wicakes-navbar-links" aria-label="Navegação principal">
-            {NAV_ITEMS.map((item) => {
+            {visibleItems.map((item) => {
               const isActive =
                 pathname === item.href ||
                 (item.href !== '/' && pathname?.startsWith(`${item.href}/`))
 
               const className = isActive
                 ? 'wicakes-nav-item wicakes-nav-item--active'
-                : item.ready
-                ? 'wicakes-nav-item'
-                : 'wicakes-nav-item wicakes-nav-item--upcoming'
+                : 'wicakes-nav-item'
 
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   className={className}
-                  title={
-                    item.ready
-                      ? `Ir para ${item.label}`
-                      : `${item.label} (próxima etapa)`
-                  }
+                  title={`Ir para ${item.label}`}
                 >
                   {item.label}
                 </Link>
@@ -183,8 +184,8 @@ export default function Navbar() {
         )}
 
         {showNavigationLinks && profileInfo && (
-          <div className="wicakes-session-box">
-            <div className="wicakes-session-meta" title={user?.email || ''}>
+          <div className="wicakes-session">
+            <div className="wicakes-session-text">
               <span className="wicakes-session-name">{profileInfo.name}</span>
               <span
                 className={`wicakes-session-badge wicakes-session-badge--${profileInfo.roleKey}`}
@@ -198,7 +199,7 @@ export default function Navbar() {
               onClick={handleLogout}
               disabled={loggingOut}
               className="wicakes-logout-btn"
-              title="Sair do sistema e bloquear páginas internas"
+              title="Sair do sistema"
             >
               {loggingOut ? 'Saindo...' : 'Sair'}
             </button>
