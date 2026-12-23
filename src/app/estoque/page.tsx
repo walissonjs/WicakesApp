@@ -7,7 +7,7 @@ import './estoque.css'
 
 type FilterType = 'todos' | 'insumo' | 'revenda' | 'critico'
 type InputUnit = 'g' | 'kg' | 'ml' | 'l' | 'un'
-type PriceMode = 'total' | 'per_kilo_or_liter' | 'per_base_unit'
+type PriceMode = 'total' | 'por kg ou ltrs' | 'per_base_unit'
 
 function parsePtNumber(raw: string): number {
   const cleaned = raw.trim().replace(/\s+/g, '')
@@ -65,7 +65,7 @@ function calculateEntryMetrics(params: {
   let totalCost = 0
   if (priceMode === 'total') {
     totalCost = rawPrice
-  } else if (priceMode === 'per_kilo_or_liter' && (baseUnit === 'g' || baseUnit === 'ml')) {
+  } else if (priceMode === 'por kg ou ltrs' && (baseUnit === 'g' || baseUnit === 'ml')) {
     const qtyInKiloOrLiter = baseQty / 1000
     totalCost = qtyInKiloOrLiter * rawPrice
   } else {
@@ -103,6 +103,15 @@ export default function EstoquePage() {
   // Filtros
   const [search, setSearch] = useState('')
   const [filterType, setFilterType] = useState<FilterType>('todos')
+
+  // Botão Editar Produto
+  const [editProduct, setEditProduct] = useState<Product | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editType, setEditType] = useState<'insumo' | 'revenda'>('insumo')
+  const [editUnit, setEditUnit] = useState<'g' | 'ml' | 'un'>('g')
+  const [editMinStock, setEditMinStock] = useState('')
+  const [editNotes, setEditNotes] = useState('')
+  const [savingEdit, setSavingEdit] = useState(false)
 
   // Pop-up: Novo Produto / Insumo
   const [showNewModal, setShowNewModal] = useState(false)
@@ -145,10 +154,17 @@ export default function EstoquePage() {
   const [adjustQtyInput, setAdjustQtyInput] = useState('')
   const [adjustNotes, setAdjustNotes] = useState('')
 
+  // Estado de Visualização da tabela
+  const [openGroups, setOpenGroups] = useState<{ insumo: boolean; revenda: boolean }>({
+    insumo: true,
+    revenda: true,
+  })
+
   function closeAllPopups() {
     setShowNewModal(false)
     setShowDeleteModal(false)
     setShowRestoreModal(false)
+    setEditProduct(null)
     setPurchaseProduct(null)
     setAdjustProduct(null)
   }
@@ -268,6 +284,13 @@ export default function EstoquePage() {
     filteredProducts.length > 0 &&
     filteredProducts.every((p) => selectedIds.includes(p.id))
 
+  const groupedProducts = useMemo(() => {
+    const insumos = filteredProducts.filter((p) => p.type === 'insumo')
+    const revenda = filteredProducts.filter((p) => p.type === 'revenda')
+    return { insumos, revenda }
+  }, [filteredProducts])
+
+
   function toggleSelectAllFiltered() {
     if (allFilteredSelected) {
       const filteredSet = new Set(filteredProducts.map((p) => p.id))
@@ -288,6 +311,56 @@ export default function EstoquePage() {
     setRestoreSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     )
+  }
+
+  // Modal do Botão de Edição
+  function openEditProduct(product: Product) {
+    setEditProduct(product)
+    setEditName(product.name)
+    setEditType(product.type)
+    setEditUnit(product.unit)
+    setEditMinStock(String(product.min_stock ?? 0))
+    setEditNotes(product.notes || '')
+    setError(null)
+  }
+
+  async function handleSaveEditProduct(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editProduct) return
+
+    const name = editName.trim()
+    if (!name) {
+      setError('O nome do produto é obrigatório.')
+      return
+    }
+
+    const minStock = Math.max(0, parsePtNumber(editMinStock))
+
+    setSavingEdit(true)
+    setError(null)
+
+    const { error: updateError } = await supabase
+      .from('products')
+      .update({
+        name,
+        type: editType,
+        unit: editUnit,
+        min_stock: minStock,
+        notes: editNotes.trim() || null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', editProduct.id)
+
+    setSavingEdit(false)
+
+    if (updateError) {
+      setError(`Erro ao atualizar produto: ${updateError.message}`)
+      return
+    }
+
+    setEditProduct(null)
+    notifySuccess('Produto atualizado com sucesso.')
+    await loadProducts()
   }
 
   const newProductPreview = useMemo(() => {
@@ -488,7 +561,29 @@ export default function EstoquePage() {
 
   async function handleSavePurchase(e: React.FormEvent) {
     e.preventDefault()
-    if (!purchaseProduct || !purchasePreview) return
+
+    const rawQty = parsePtNumber(purchaseQtyInput)
+    const rawPrice = parsePtNumber(purchasePriceInput)
+
+    if (!purchaseProduct) {
+      setError('Selecione um produto para repor.')
+      return
+    }
+
+    if (rawQty <= 0) {
+      setError('Informe a quantidade comprada (maior que zero).')
+      return
+    }
+
+    if (rawPrice <= 0) {
+      setError('Informe o valor da compra (maior que zero).')
+      return
+    }
+
+    if (!purchasePreview) {
+      setError('Não foi possível calcular a reposição. Revise quantidade e valor.')
+      return
+    }
 
     setSavingPurchase(true)
     setError(null)
@@ -541,7 +636,10 @@ export default function EstoquePage() {
 
     const baseUnit = adjustProduct.unit as 'g' | 'ml' | 'un'
     const rawQty = parsePtNumber(adjustQtyInput)
-    if (rawQty === 0) return
+    if (rawQty === 0) {
+      setError('Informe uma quantidade diferente de zero.')
+      return
+    }
 
     setSavingAdjust(true)
     setError(null)
@@ -589,6 +687,93 @@ export default function EstoquePage() {
     setAdjustNotes('')
     notifySuccess('Movimentação registrada com sucesso!')
     loadProducts()
+  }
+
+  // Helper de Custos Compacto:
+  function getCompactCost(cost: number, unit: string) {
+    if (unit === 'g') {
+      return { main: `${formatBRL(cost * 1000, 2)}/kg`, sub: `${formatBRL(cost, 4)}/g` }
+    }
+    if (unit === 'ml') {
+      return { main: `${formatBRL(cost * 1000, 2)}/L`, sub: `${formatBRL(cost, 4)}/ml` }
+    }
+    return { main: `${formatBRL(cost, 2)}/un`, sub: null }
+  }
+
+// RENDERIZAÇÃO DA TABELA COM AS FUNÇÕES DOS BOTÕES DE AGRUPAR OU LISTA FUNCIONAL
+  function renderProductRows(list: Product[]) {
+    return list.map((p) => {
+      const isCritical = Number(p.current_stock) <= Number(p.min_stock)
+      const costInfo = getCompactCost(Number(p.average_cost), p.unit)
+
+      return (
+        <tr key={p.id} className={isCritical ? 'eq-row--critical' : ''}>
+          <td className="eq-col-check">
+            <input
+              type="checkbox"
+              checked={selectedIds.includes(p.id)}
+              onChange={() => toggleSelectProduct(p.id)}
+              aria-label={`Selecionar ${p.name}`}
+            />
+          </td>
+          <td>
+            <div className="eq-prod-name">{p.name}</div>
+            {p.notes && <div className="eq-notes">{p.notes}</div>}
+          </td>
+          <td>
+            <span className={`eq-status-pill ${isCritical ? 'eq-status-pill--critical' : ''}`}>
+              {isCritical ? 'Crítico' : 'OK'}
+            </span>
+          </td>
+          <td className="eq-right">{formatFriendlyStock(Number(p.current_stock), p.unit)}</td>
+          <td className="eq-right">{formatFriendlyStock(Number(p.min_stock), p.unit)}</td>
+          <td className="eq-right" title={costInfo.sub || undefined}>
+            <div>{costInfo.main}</div>
+            {costInfo.sub && <div className="eq-cost-sub">{costInfo.sub}</div>}
+          </td>
+          <td className="eq-right">
+            <div className="eq-row-actions">
+              <button
+                type="button"
+                className="eq-btn eq-btn--sm eq-btn--gold-outline"
+                onClick={() => {
+                  setPurchaseProduct(p)
+                  setPurchaseInputUnit(defaultInputUnit(p.unit))
+                  setPurchaseQtyInput('')
+                  setPurchasePriceMode('total')
+                  setPurchasePriceInput('')
+                  setPurchaseNotes('')
+                  setError(null)
+                }}
+              >
+                Repor
+              </button>
+              <button
+                type="button"
+                className="eq-btn eq-btn--sm eq-btn--secondary"
+                onClick={() => openEditProduct(p)}
+              >
+                Editar
+              </button>
+              <button
+                type="button"
+                className="eq-btn eq-btn--sm eq-btn--outline"
+                onClick={() => {
+                  setAdjustProduct(p)
+                  setAdjustInputUnit(defaultInputUnit(p.unit))
+                  setAdjustType('perda')
+                  setAdjustQtyInput('')
+                  setAdjustNotes('')
+                  setError(null)
+                }}
+              >
+                Ajuste
+              </button>
+            </div>
+          </td>
+        </tr>
+      )
+    })
   }
 
   return (
@@ -656,15 +841,13 @@ export default function EstoquePage() {
 
           <div
             onClick={() => setFilterType(filterType === 'critico' ? 'todos' : 'critico')}
-            className={`kpi-box kpi-box--interactive ${
-              summary.criticalItems > 0 ? 'kpi-box--critical' : ''
-            }`}
+            className={`kpi-box kpi-box--interactive ${summary.criticalItems > 0 ? 'kpi-box--critical' : ''
+              }`}
           >
             <p className="kpi-title">Abaixo / No Mínimo</p>
             <p
-              className={`kpi-num ${
-                summary.criticalItems > 0 ? 'kpi-num--danger' : 'kpi-num--gold'
-              }`}
+              className={`kpi-num ${summary.criticalItems > 0 ? 'kpi-num--danger' : 'kpi-num--gold'
+                }`}
             >
               {summary.criticalItems}
             </p>
@@ -692,6 +875,7 @@ export default function EstoquePage() {
             className="estoque-search-input"
           />
 
+
           <div className="estoque-pill-group">
             {(
               [
@@ -705,360 +889,473 @@ export default function EstoquePage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setFilterType(tab.id)}
-                className={`estoque-pill ${
-                  filterType === tab.id ? 'estoque-pill--active' : ''
-                }`}
+                className={`estoque-pill ${filterType === tab.id ? 'estoque-pill--active' : ''
+                  }`}
               >
                 {tab.label}
               </button>
             ))}
+                        
           </div>
         </div>
 
         {/* Tabela */}
-        <div className="estoque-panel">
-          {loading ? (
-            <div className="estoque-empty-state">
-              <p className="estoque-empty-copy">Carregando estoque...</p>
-            </div>
-          ) : filteredProducts.length === 0 ? (
-            <div className="estoque-empty-state">
-              <p className="estoque-empty-heading">Nenhum produto encontrado</p>
-              <p className="estoque-empty-copy">
-                Cadastre um novo insumo/produto, resgate um item oculto ou ajuste os filtros.
-              </p>
-            </div>
-          ) : (
-            <div className="estoque-scroll">
-              <table className="eq-table">
-                <thead>
-                  <tr>
-                    <th className="th-check">
-                      <input
-                        type="checkbox"
-                        checked={allFilteredSelected}
-                        onChange={toggleSelectAllFiltered}
-                        title="Selecionar todos"
-                        className="eq-check"
-                      />
-                    </th>
-                    <th>Produto / Insumo</th>
-                    <th>Tipo</th>
-                    <th>Estoque Atual</th>
-                    <th>Mínimo</th>
-                    <th>Custo Médio</th>
-                    <th>Valor em Estoque</th>
-                    <th className="th-right">Ações</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredProducts.map((product) => {
-                    const current = Number(product.current_stock)
-                    const min = Number(product.min_stock)
-                    const avgCost = Number(product.average_cost)
-                    const isCritical = current <= min
-                    const isSelected = selectedIds.includes(product.id)
+        {/* Estoque Agrupado por Tipo */}
+        {loading ? (
+          <div className="estoque-table-card">
+            <div className="eq-empty">Carregando estoque...</div>
+          </div>
+        ) : filteredProducts.length === 0 ? (
+          <div className="estoque-table-card">
+            <div className="eq-empty">Nenhum produto encontrado para o filtro atual.</div>
+          </div>
+        ) : (
+          <div className="estoque-groups">
+            {(
+              [
+                { key: 'insumo' as const, title: 'Insumos', items: groupedProducts.insumos },
+                { key: 'revenda' as const, title: 'Revenda', items: groupedProducts.revenda },
+              ]
+            )
+              .filter((group) => group.items.length > 0)
+              .map((group) => {
+                const isOpen = openGroups[group.key]
+                const criticalCount = group.items.filter(
+                  (p) => Number(p.current_stock) <= Number(p.min_stock)
+                ).length
 
-                    const rowClass = isSelected
-                      ? 'tr--selected'
-                      : isCritical
-                      ? 'tr--critical'
-                      : ''
+                return (
+                  <section key={group.key} className="estoque-group-card">
+                    <button
+                      type="button"
+                      className="estoque-group-head"
+                      aria-expanded={isOpen}
+                      onClick={() =>
+                        setOpenGroups((prev) => ({
+                          ...prev,
+                          [group.key]: !prev[group.key],
+                        }))
+                      }
+                    >
+                      <span className="estoque-group-title">
+                        {isOpen ? '▾' : '▸'} {group.title}
+                      </span>
+                      <span className="estoque-group-meta">
+                        {group.items.length} {group.items.length === 1 ? 'item' : 'itens'}
+                        {criticalCount > 0 ? ` · ${criticalCount} crítico(s)` : ''}
+                      </span>
+                    </button>
 
-                    return (
-                      <tr key={product.id} className={rowClass}>
-                        <td className="td-check">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => toggleSelectProduct(product.id)}
-                            className="eq-check"
-                          />
-                        </td>
-
-                        <td>
-                          <div className="item-title">{product.name}</div>
-                          {product.notes && <div className="item-sub">{product.notes}</div>}
-                        </td>
-
-                        <td>
-                          <span
-                            className={`type-tag ${
-                              product.type === 'insumo'
-                                ? 'type-tag--insumo'
-                                : 'type-tag--revenda'
-                            }`}
-                          >
-                            {product.type === 'insumo' ? 'Insumo' : 'Revenda'}
-                          </span>
-                        </td>
-
-                        <td>
-                          <div
-                            className={`qty-main ${isCritical ? 'qty-main--danger' : ''}`}
-                          >
-                            {formatFriendlyStock(current, product.unit)}
-                          </div>
-                          {isCritical && <span className="qty-warn">Repor estoque</span>}
-                        </td>
-
-                        <td>{formatFriendlyStock(min, product.unit)}</td>
-                        <td>{formatFriendlyCost(avgCost, product.unit)}</td>
-                        <td className="total-col">{formatBRL(current * avgCost)}</td>
-
-                        <td className="td-right">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const base = product.unit as 'g' | 'ml' | 'un'
-                              setPurchaseProduct(product)
-                              setPurchaseInputUnit(defaultInputUnit(base))
-                              setPurchasePriceMode('total')
-                              setPurchaseQtyInput('')
-                              setPurchasePriceInput('')
-                              setPurchaseNotes('')
-                            }}
-                            className="eq-btn eq-btn--sm-wine"
-                          >
-                            + Compra
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const base = product.unit as 'g' | 'ml' | 'un'
-                              setAdjustProduct(product)
-                              setAdjustType('perda')
-                              setAdjustInputUnit(defaultInputUnit(base))
-                              setAdjustQtyInput('')
-                              setAdjustNotes('')
-                            }}
-                            className="eq-btn eq-btn--sm-gold"
-                          >
-                            Ajuste / Perda
-                          </button>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                    {isOpen && (
+                      <div className="estoque-table-wrap">
+                        <table className="estoque-table">
+                          <thead>
+                            <tr>
+                              <th className="eq-col-check">
+                                <input
+                                  type="checkbox"
+                                  checked={group.items.every((p) => selectedIds.includes(p.id))}
+                                  onChange={() => {
+                                    const ids = group.items.map((p) => p.id)
+                                    const allChecked = ids.every((id) => selectedIds.includes(id))
+                                    setSelectedIds((prev) =>
+                                      allChecked
+                                        ? prev.filter((id) => !ids.includes(id))
+                                        : Array.from(new Set([...prev, ...ids]))
+                                    )
+                                  }}
+                                  aria-label={`Selecionar todos de ${group.title}`}
+                                />
+                              </th>
+                              <th>Produto / Insumo</th>
+                              <th>Status</th>
+                              <th className="eq-right">Estoque Atual</th>
+                              <th className="eq-right">Mínimo</th>
+                              <th className="eq-right">Custo Médio</th>
+                              <th className="eq-right">Ações</th>
+                            </tr>
+                          </thead>
+                          <tbody>{renderProductRows(group.items)}</tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                )
+              })}
+          </div>
+        )}
       </div>
 
-      {/* JANELA EXTERNA 1: CADASTRO DE NOVO PRODUTO / INSUMO */}
-      {showNewModal && (
-        <div
-          className="popup-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowNewModal(false)
-          }}
-        >
-          <div className="popup-window" role="dialog" aria-modal="true" aria-labelledby="modal-novo-titulo">
-            <div className="popup-head">
+      {/* Pop-up: Editar Produto */}
+      {editProduct && (
+        <div className="popup-backdrop" onClick={() => setEditProduct(null)}>
+          <div className="popup-card" onClick={(e) => e.stopPropagation()}>
+            <div className="popup-header">
               <div>
-                <h2 id="modal-novo-titulo" className="popup-title">
-                  Cadastrar Novo Produto / Insumo
-                </h2>
-                <p className="popup-subtitle">
-                  Preencha os dados iniciais e a forma de cobrança para calcular o custo médio.
-                </p>
+                <h2>Editar produto</h2>
+                <p className="popup-subtitle">{editProduct.name}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowNewModal(false)}
-                className="popup-close-btn"
-                aria-label="Fechar janela"
-              >
-                ×
+              <button type="button" onClick={() => setEditProduct(null)}>
+                Fechar
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditProduct} className="popup-form">
+              <label>
+                Nome *
+                <input
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  required
+                />
+              </label>
+
+              <label>
+                Tipo *
+                <select
+                  value={editType}
+                  onChange={(e) => setEditType(e.target.value as 'insumo' | 'revenda')}
+                >
+                  <option value="insumo">Insumo</option>
+                  <option value="revenda">Revenda</option>
+                </select>
+              </label>
+
+              <label>
+                Unidade *
+                <select
+                  value={editUnit}
+                  onChange={(e) => setEditUnit(e.target.value as 'g' | 'ml' | 'un')}
+                >
+                  <option value="g">Gramas (g)</option>
+                  <option value="ml">Mililitros (ml)</option>
+                  <option value="un">Unidade (un)</option>
+                </select>
+              </label>
+
+              <label>
+                Estoque mínimo *
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={editMinStock}
+                  onChange={(e) => setEditMinStock(e.target.value)}
+                  required
+                />
+              </label>
+
+              <label>
+                Observações
+                <textarea
+                  rows={2}
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                />
+              </label>
+
+              <div className="popup-actions">
+                <button type="button" onClick={() => setEditProduct(null)}>
+                  Cancelar
+                </button>
+                <button type="submit" disabled={savingEdit}>
+                  {savingEdit ? 'Salvando...' : 'Salvar'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Pop-up: Repor Estoque */}
+      {purchaseProduct && (
+        <div className="popup-backdrop" onClick={() => setPurchaseProduct(null)}>
+          <div className="popup-card" onClick={(e) => e.stopPropagation()}>
+            <div className="popup-header">
+              <div>
+                <h2>Repor Estoque</h2>
+                <p className="popup-subtitle">{purchaseProduct.name}</p>
+              </div>
+              <button type="button" onClick={() => setPurchaseProduct(null)}>
+                Fechar
+              </button>
+            </div>
+
+            <form onSubmit={handleSavePurchase} className="popup-form">
+              <label>
+                Unidade de entrada
+                <select
+                  value={purchaseInputUnit}
+                  onChange={(e) => setPurchaseInputUnit(e.target.value as InputUnit)}
+                >
+                  {getAllowedInputUnits(purchaseProduct.unit).map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Quantidade comprada *
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  required
+                  value={purchaseQtyInput}
+                  onChange={(e) => setPurchaseQtyInput(e.target.value)}
+                />
+              </label>
+
+              <label>
+                Tipo de preço
+                <select
+                  value={purchasePriceMode}
+                  onChange={(e) => setPurchasePriceMode(e.target.value as PriceMode)}
+                >
+                  <option value="total">Valor total da compra</option>
+                  {(purchaseProduct.unit === 'g' || purchaseProduct.unit === 'ml') && (
+                    <option value="por kg ou ltrs">Por kg ou litro</option>
+                  )}
+                  <option value="per_base_unit">Por unidade base ({purchaseProduct.unit})</option>
+                </select>
+              </label>
+
+              <label>
+                Valor da compra (R$) *
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  required
+                  value={purchasePriceInput}
+                  onChange={(e) => setPurchasePriceInput(e.target.value)}
+                />
+              </label>
+
+              <label>
+                Observações
+                <textarea
+                  rows={2}
+                  value={purchaseNotes}
+                  onChange={(e) => setPurchaseNotes(e.target.value)}
+                />
+              </label>
+
+              {purchasePreview && (
+                <div className="popup-preview">
+                  <div>Novo estoque: {formatFriendlyStock(purchasePreview.nextStock, purchaseProduct.unit)}</div>
+                  <div>Novo custo médio: {formatFriendlyCost(purchasePreview.nextAvgCost, purchaseProduct.unit)}</div>
+                </div>
+              )}
+
+              <div className="popup-actions">
+                <button type="button" onClick={() => setPurchaseProduct(null)}>
+                  Cancelar
+                </button>
+                <button type="submit" disabled={savingPurchase}>
+                  {savingPurchase ? 'Salvando...' : 'Registrar Compra'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Pop-up: Ajuste / Perda */}
+      {adjustProduct && (
+        <div className="popup-backdrop" onClick={() => setAdjustProduct(null)}>
+          <div className="popup-card" onClick={(e) => e.stopPropagation()}>
+            <div className="popup-header">
+              <div>
+                <h2>Ajuste / Perda</h2>
+                <p className="popup-subtitle">{adjustProduct.name}</p>
+              </div>
+              <button type="button" onClick={() => setAdjustProduct(null)}>
+                Fechar
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveAdjust} className="popup-form">
+              <label>
+                Tipo de movimentação
+                <select
+                  value={adjustType}
+                  onChange={(e) => setAdjustType(e.target.value as 'ajuste' | 'perda')}
+                >
+                  <option value="perda">Perda / Descarte</option>
+                  <option value="ajuste">Ajuste manual</option>
+                </select>
+              </label>
+
+              <label>
+                Unidade
+                <select
+                  value={adjustInputUnit}
+                  onChange={(e) => setAdjustInputUnit(e.target.value as InputUnit)}
+                >
+                  {getAllowedInputUnits(adjustProduct.unit).map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Quantidade *
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  required
+                  value={adjustQtyInput}
+                  onChange={(e) => setAdjustQtyInput(e.target.value)}
+                />
+              </label>
+
+              <label>
+                Observações
+                <textarea
+                  rows={2}
+                  value={adjustNotes}
+                  onChange={(e) => setAdjustNotes(e.target.value)}
+                />
+              </label>
+
+              <div className="popup-actions">
+                <button type="button" onClick={() => setAdjustProduct(null)}>
+                  Cancelar
+                </button>
+                <button type="submit" disabled={savingAdjust}>
+                  {savingAdjust ? 'Salvando...' : 'Salvar'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Pop-up: Novo Produto */}
+      {showNewModal && (
+        <div className="popup-backdrop" onClick={() => setShowNewModal(false)}>
+          <div className="popup-card" onClick={(e) => e.stopPropagation()}>
+            <div className="popup-header">
+              <div>
+                <h2>Novo Produto / Insumo</h2>
+              </div>
+              <button type="button" onClick={() => setShowNewModal(false)}>
+                Fechar
               </button>
             </div>
 
             <form onSubmit={handleCreateProduct} className="popup-form">
-              <div>
-                <label className="popup-label">Nome do Produto / Insumo *</label>
+              <label>
+                Nome *
                 <input
-                  type="text"
-                  required
-                  placeholder="Ex: Farinha de Trigo, Mussarela, Coca-Cola Lata"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  className="popup-field"
+                  required
                 />
-              </div>
+              </label>
 
-              <div className="popup-row-3">
-                <div>
-                  <label className="popup-label">Tipo *</label>
-                  <select
-                    value={newType}
-                    onChange={(e) => setNewType(e.target.value as 'insumo' | 'revenda')}
-                    className="popup-field"
-                  >
-                    <option value="insumo">Insumo</option>
-                    <option value="revenda">Revenda</option>
-                  </select>
-                </div>
+              <label>
+                Tipo *
+                <select
+                  value={newType}
+                  onChange={(e) => setNewType(e.target.value as 'insumo' | 'revenda')}
+                >
+                  <option value="insumo">Insumo</option>
+                  <option value="revenda">Revenda</option>
+                </select>
+              </label>
 
-                <div>
-                  <label className="popup-label">Unidade Base *</label>
-                  <select
-                    value={newBaseUnit}
-                    onChange={(e) => {
-                      const nextBase = e.target.value as 'g' | 'ml' | 'un'
-                      setNewBaseUnit(nextBase)
-                      setNewInputUnit(defaultInputUnit(nextBase))
-                      if (nextBase === 'un' && newPriceMode === 'per_kilo_or_liter') {
-                        setNewPriceMode('total')
-                      }
-                    }}
-                    className="popup-field"
-                  >
-                    <option value="g">Peso (g / kg)</option>
-                    <option value="ml">Volume (ml / L)</option>
-                    <option value="un">Unidade (un)</option>
-                  </select>
-                </div>
+              <label>
+                Unidade base *
+                <select
+                  value={newBaseUnit}
+                  onChange={(e) => {
+                    const nextUnit = e.target.value as 'g' | 'ml' | 'un'
+                    setNewBaseUnit(nextUnit)
+                    setNewInputUnit(defaultInputUnit(nextUnit))
+                  }}
+                >
+                  <option value="g">Gramas (g)</option>
+                  <option value="ml">Mililitros (ml)</option>
+                  <option value="un">Unidade (un)</option>
+                </select>
+              </label>
 
-                <div>
-                  <label className="popup-label">Digitar Qtd em *</label>
-                  <select
-                    value={newInputUnit}
-                    onChange={(e) => setNewInputUnit(e.target.value as InputUnit)}
-                    className="popup-field"
-                  >
-                    {getAllowedInputUnits(newBaseUnit).map((u) => (
-                      <option key={u} value={u}>
-                        {u === 'kg'
-                          ? 'kg (Quilos)'
-                          : u === 'g'
-                          ? 'g (Gramas)'
-                          : u === 'l'
-                          ? 'L (Litros)'
-                          : u === 'ml'
-                          ? 'ml (Mililitros)'
-                          : 'un (Unidades)'}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              <label>
+                Unidade de entrada
+                <select
+                  value={newInputUnit}
+                  onChange={(e) => setNewInputUnit(e.target.value as InputUnit)}
+                >
+                  {getAllowedInputUnits(newBaseUnit).map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-              <div className="popup-row-2">
-                <div>
-                  <label className="popup-label">Quantidade Inicial ({newInputUnit})</label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    placeholder={
-                      newInputUnit === 'kg' ? 'Ex: 2,7 ou 8,7' : newInputUnit === 'g' ? 'Ex: 2700' : 'Ex: 12'
-                    }
-                    value={newStockInput}
-                    onChange={(e) => setNewStockInput(e.target.value)}
-                    className="popup-field"
-                  />
-                </div>
-
-                <div>
-                  <label className="popup-label">Estoque Mínimo ({newInputUnit})</label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    placeholder={newInputUnit === 'kg' ? 'Ex: 1,5' : 'Ex: 5'}
-                    value={newMinStockInput}
-                    onChange={(e) => setNewMinStockInput(e.target.value)}
-                    className="popup-field"
-                  />
-                </div>
-              </div>
-
-              <div className="popup-row-2">
-                <div>
-                  <label className="popup-label">Como informar o valor? *</label>
-                  <select
-                    value={newPriceMode}
-                    onChange={(e) => setNewPriceMode(e.target.value as PriceMode)}
-                    className="popup-field"
-                  >
-                    <option value="total">Valor total pago (R$)</option>
-                    {(newBaseUnit === 'g' || newBaseUnit === 'ml') && (
-                      <option value="per_kilo_or_liter">
-                        Preço por {newBaseUnit === 'g' ? 'kg' : 'L'} (R$)
-                      </option>
-                    )}
-                    <option value="per_base_unit">Preço por {newBaseUnit} (R$)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="popup-label">
-                    {newPriceMode === 'total'
-                      ? 'Valor Total Pago (R$)'
-                      : newPriceMode === 'per_kilo_or_liter'
-                      ? `Preço por ${newBaseUnit === 'g' ? 'kg' : 'L'} (R$)`
-                      : `Preço por ${newBaseUnit} (R$)`}
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    placeholder={
-                      newPriceMode === 'per_kilo_or_liter' ? 'Ex: 36,90' : 'Ex: 40,00'
-                    }
-                    value={newPriceInput}
-                    onChange={(e) => setNewPriceInput(e.target.value)}
-                    className="popup-field"
-                  />
-                </div>
-              </div>
-
-              {newProductPreview.initialStockBase > 0 && (
-                <div className="popup-summary-card">
-                  <strong>Cálculo automático do cadastro:</strong>
-                  <div>
-                    • Estoque inicial:{' '}
-                    <strong>
-                      {formatFriendlyStock(newProductPreview.initialStockBase, newBaseUnit)}
-                    </strong>
-                  </div>
-                  <div>
-                    • Valor total calculado:{' '}
-                    <strong>{formatBRL(newProductPreview.totalCost)}</strong>
-                  </div>
-                  <div>
-                    • Custo médio:{' '}
-                    <strong>
-                      {formatFriendlyCost(newProductPreview.unitCostBase, newBaseUnit)}
-                    </strong>
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label className="popup-label">Observações (opcional)</label>
+              <label>
+                Estoque inicial
                 <input
                   type="text"
-                  placeholder="Ex: Peças fracionadas, pacote fechado..."
+                  inputMode="decimal"
+                  value={newStockInput}
+                  onChange={(e) => setNewStockInput(e.target.value)}
+                />
+              </label>
+
+              <label>
+                Estoque mínimo
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={newMinStockInput}
+                  onChange={(e) => setNewMinStockInput(e.target.value)}
+                />
+              </label>
+
+              <label>
+                Tipo de preço
+                <select
+                  value={newPriceMode}
+                  onChange={(e) => setNewPriceMode(e.target.value as PriceMode)}
+                >
+                  <option value="total">Valor total</option>
+                  {(newBaseUnit === 'g' || newBaseUnit === 'ml') && (
+                    <option value="por kg ou ltrs">Por kg ou litro</option>
+                  )}
+                  <option value="per_base_unit">Por unidade base ({newBaseUnit})</option>
+                </select>
+              </label>
+
+              <label>
+                Valor inicial (R$)
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={newPriceInput}
+                  onChange={(e) => setNewPriceInput(e.target.value)}
+                />
+              </label>
+
+              <label>
+                Observações
+                <textarea
+                  rows={2}
                   value={newNotes}
                   onChange={(e) => setNewNotes(e.target.value)}
-                  className="popup-field"
                 />
-              </div>
+              </label>
 
-              <div className="popup-footer">
-                <button
-                  type="button"
-                  onClick={() => setShowNewModal(false)}
-                  className="eq-btn eq-btn--ghost"
-                >
+              <div className="popup-actions">
+                <button type="button" onClick={() => setShowNewModal(false)}>
                   Cancelar
                 </button>
-                <button
-                  type="submit"
-                  disabled={savingNew}
-                  className="eq-btn eq-btn--primary"
-                >
-                  {savingNew ? 'Salvando...' : 'Salvar Produto'}
+                <button type="submit" disabled={savingNew}>
+                  {savingNew ? 'Salvando...' : 'Cadastrar'}
                 </button>
               </div>
             </form>
@@ -1066,116 +1363,38 @@ export default function EstoquePage() {
         </div>
       )}
 
-      {/* JANELA EXTERNA 2: REMOVER PRODUTO(S) */}
+      {/* Pop-up: Remover Produto */}
       {showDeleteModal && (
-        <div
-          className="popup-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowDeleteModal(false)
-          }}
-        >
-          <div className="popup-window" role="dialog" aria-modal="true" aria-labelledby="modal-remover-titulo">
-            <div className="popup-head">
+        <div className="popup-backdrop" onClick={() => setShowDeleteModal(false)}>
+          <div className="popup-card" onClick={(e) => e.stopPropagation()}>
+            <div className="popup-header">
               <div>
-                <h2 id="modal-remover-titulo" className="popup-title">
-                  Remover Produto(s) / Insumo(s)
-                </h2>
-                <p className="popup-subtitle">
-                  Oculte para preservar o histórico e resgatar depois ou exclua definitivamente.
-                </p>
+                <h2>Remover Produto(s)</h2>
+                <p className="popup-subtitle">{deleteTargetIds.length} selecionado(s)</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowDeleteModal(false)}
-                className="popup-close-btn"
-                aria-label="Fechar janela"
-              >
-                ×
+              <button type="button" onClick={() => setShowDeleteModal(false)}>
+                Fechar
               </button>
             </div>
 
             <form onSubmit={handleRemoveProducts} className="popup-form">
-              <div>
-                <div className="popup-select-all-row">
-                  <label className="popup-label" style={{ marginBottom: 0 }}>
-                    Itens selecionados ({deleteTargetIds.length}) *
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDeleteTargetIds(
-                        deleteTargetIds.length === products.length
-                          ? []
-                          : products.map((p) => p.id)
-                      )
-                    }
-                    className="popup-link-action"
-                  >
-                    {deleteTargetIds.length === products.length
-                      ? 'Desmarcar todos'
-                      : 'Selecionar todos'}
-                  </button>
-                </div>
-
-                <div className="popup-checklist">
-                  {products.map((p) => {
-                    const checked = deleteTargetIds.includes(p.id)
-                    return (
-                      <label key={p.id} className="popup-check-row">
-                        <div className="popup-check-left">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
-                              setDeleteTargetIds((prev) =>
-                                prev.includes(p.id)
-                                  ? prev.filter((item) => item !== p.id)
-                                  : [...prev, p.id]
-                              )
-                            }
-                            className="eq-check"
-                          />
-                          <span className="item-title">{p.name}</span>
-                        </div>
-                        <span className="item-sub">
-                          {formatFriendlyStock(Number(p.current_stock), p.unit)}
-                        </span>
-                      </label>
-                    )
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <label className="popup-label">Forma de Remoção</label>
+              <label>
+                Modo de remoção
                 <select
                   value={deleteMode}
                   onChange={(e) => setDeleteMode(e.target.value as 'inativar' | 'excluir')}
-                  className="popup-field"
                 >
-                  <option value="inativar">
-                    Ocultar / Preservar histórico (pode ser resgatado depois)
-                  </option>
-                  <option value="excluir">Excluir permanentemente do banco</option>
+                  <option value="inativar">Ocultar / Preservar histórico</option>
+                  <option value="excluir">Excluir permanentemente</option>
                 </select>
-              </div>
+              </label>
 
-              <div className="popup-footer">
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteModal(false)}
-                  className="eq-btn eq-btn--ghost"
-                >
+              <div className="popup-actions">
+                <button type="button" onClick={() => setShowDeleteModal(false)}>
                   Cancelar
                 </button>
-                <button
-                  type="submit"
-                  disabled={deletingProduct || deleteTargetIds.length === 0}
-                  className="eq-btn eq-btn--danger-solid"
-                >
-                  {deletingProduct
-                    ? 'Removendo...'
-                    : `Confirmar (${deleteTargetIds.length})`}
+                <button type="submit" disabled={deletingProduct}>
+                  {deletingProduct ? 'Removendo...' : 'Confirmar'}
                 </button>
               </div>
             </form>
@@ -1183,378 +1402,42 @@ export default function EstoquePage() {
         </div>
       )}
 
-      {/* JANELA EXTERNA 3: RESGATAR PRODUTOS OCULTOS */}
+      {/* Pop-up: Resgatar Ocultos */}
       {showRestoreModal && (
-        <div
-          className="popup-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowRestoreModal(false)
-          }}
-        >
-          <div className="popup-window" role="dialog" aria-modal="true" aria-labelledby="modal-resgatar-titulo">
-            <div className="popup-head">
+        <div className="popup-backdrop" onClick={() => setShowRestoreModal(false)}>
+          <div className="popup-card" onClick={(e) => e.stopPropagation()}>
+            <div className="popup-header">
               <div>
-                <h2 id="modal-resgatar-titulo" className="popup-title">
-                  Resgatar Itens Ocultos
-                </h2>
-                <p className="popup-subtitle">
-                  Itens ocultos mantêm seu saldo de estoque e histórico de movimentações.
-                </p>
+                <h2>Resgatar Produtos Ocultos</h2>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowRestoreModal(false)}
-                className="popup-close-btn"
-                aria-label="Fechar janela"
-              >
-                ×
+              <button type="button" onClick={() => setShowRestoreModal(false)}>
+                Fechar
               </button>
             </div>
 
             <form onSubmit={handleRestoreProducts} className="popup-form">
-              {hiddenProducts.length === 0 ? (
-                <p className="estoque-empty-copy">Não há itens ocultos no momento.</p>
-              ) : (
-                <div className="popup-checklist">
-                  {hiddenProducts.map((p) => {
-                    const checked = restoreSelectedIds.includes(p.id)
-                    return (
-                      <label key={p.id} className="popup-check-row">
-                        <div className="popup-check-left">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleSelectRestore(p.id)}
-                            className="eq-check"
-                          />
-                          <div>
-                            <div className="item-title">{p.name}</div>
-                            <div className="item-sub">
-                              Custo: {formatFriendlyCost(Number(p.average_cost), p.unit)}
-                            </div>
-                          </div>
-                        </div>
-                        <span className="item-sub">
-                          {formatFriendlyStock(Number(p.current_stock), p.unit)}
-                        </span>
-                      </label>
-                    )
-                  })}
-                </div>
-              )}
+              <div className="popup-list">
+                {hiddenProducts.map((p) => (
+                  <label key={p.id}>
+                    <input
+                      type="checkbox"
+                      checked={restoreSelectedIds.includes(p.id)}
+                      onChange={() => toggleSelectRestore(p.id)}
+                    />
+                    {p.name} ({p.unit})
+                  </label>
+                ))}
+              </div>
 
-              <div className="popup-footer">
-                <button
-                  type="button"
-                  onClick={() => setShowRestoreModal(false)}
-                  className="eq-btn eq-btn--ghost"
-                >
+              <div className="popup-actions">
+                <button type="button" onClick={() => setShowRestoreModal(false)}>
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={restoringProducts || restoreSelectedIds.length === 0}
-                  className="eq-btn eq-btn--primary"
                 >
-                  {restoringProducts
-                    ? 'Resgatando...'
-                    : `Resgatar (${restoreSelectedIds.length})`}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* JANELA EXTERNA 4: REGISTRAR COMPRA */}
-      {purchaseProduct && (
-        <div
-          className="popup-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setPurchaseProduct(null)
-          }}
-        >
-          <div className="popup-window" role="dialog" aria-modal="true" aria-labelledby="modal-compra-titulo">
-            <div className="popup-head">
-              <div>
-                <h2 id="modal-compra-titulo" className="popup-title">
-                  Registrar Compra
-                </h2>
-                <p className="popup-subtitle">{purchaseProduct.name}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPurchaseProduct(null)}
-                className="popup-close-btn"
-                aria-label="Fechar janela"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="popup-summary-card popup-summary-card--wine">
-              <div>
-                Estoque atual:{' '}
-                <strong>
-                  {formatFriendlyStock(
-                    Number(purchaseProduct.current_stock),
-                    purchaseProduct.unit
-                  )}
-                </strong>
-              </div>
-              <div>
-                Custo médio atual:{' '}
-                <strong>
-                  {formatFriendlyCost(Number(purchaseProduct.average_cost), purchaseProduct.unit)}
-                </strong>
-              </div>
-            </div>
-
-            <form onSubmit={handleSavePurchase} className="popup-form">
-              <div className="popup-row-2">
-                <div>
-                  <label className="popup-label">Quantidade Comprada *</label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    required
-                    placeholder={
-                      purchaseInputUnit === 'kg'
-                        ? 'Ex: 2,7 ou 8,7'
-                        : purchaseInputUnit === 'g'
-                        ? 'Ex: 2700'
-                        : 'Ex: 24'
-                    }
-                    value={purchaseQtyInput}
-                    onChange={(e) => setPurchaseQtyInput(e.target.value)}
-                    className="popup-field"
-                  />
-                </div>
-
-                <div>
-                  <label className="popup-label">Unidade Digitada *</label>
-                  <select
-                    value={purchaseInputUnit}
-                    onChange={(e) => setPurchaseInputUnit(e.target.value as InputUnit)}
-                    className="popup-field"
-                  >
-                    {getAllowedInputUnits(purchaseProduct.unit as 'g' | 'ml' | 'un').map((u) => (
-                      <option key={u} value={u}>
-                        {u === 'kg'
-                          ? 'kg (Quilos)'
-                          : u === 'g'
-                          ? 'g (Gramas)'
-                          : u === 'l'
-                          ? 'L (Litros)'
-                          : u === 'ml'
-                          ? 'ml (Mililitros)'
-                          : 'un (Unidades)'}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="popup-row-2">
-                <div>
-                  <label className="popup-label">Como informar o valor? *</label>
-                  <select
-                    value={purchasePriceMode}
-                    onChange={(e) => setPurchasePriceMode(e.target.value as PriceMode)}
-                    className="popup-field"
-                  >
-                    <option value="total">Valor total da compra (R$)</option>
-                    {(purchaseProduct.unit === 'g' || purchaseProduct.unit === 'ml') && (
-                      <option value="per_kilo_or_liter">
-                        Preço por {purchaseProduct.unit === 'g' ? 'kg' : 'L'} (R$)
-                      </option>
-                    )}
-                    <option value="per_base_unit">
-                      Preço por {purchaseProduct.unit} (R$)
-                    </option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="popup-label">
-                    {purchasePriceMode === 'total'
-                      ? 'Valor Total Pago (R$) *'
-                      : purchasePriceMode === 'per_kilo_or_liter'
-                      ? `Preço por ${purchaseProduct.unit === 'g' ? 'kg' : 'L'} (R$) *`
-                      : `Preço por ${purchaseProduct.unit} (R$) *`}
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    required
-                    placeholder={
-                      purchasePriceMode === 'per_kilo_or_liter' ? 'Ex: 36,90' : 'Ex: 40,00'
-                    }
-                    value={purchasePriceInput}
-                    onChange={(e) => setPurchasePriceInput(e.target.value)}
-                    className="popup-field"
-                  />
-                </div>
-              </div>
-
-              {purchasePreview && (
-                <div className="popup-summary-card">
-                  <strong>Prévia após salvar:</strong>
-                  <div>
-                    • Entrada no estoque:{' '}
-                    <strong>
-                      {formatFriendlyStock(purchasePreview.baseQty, purchaseProduct.unit)}
-                    </strong>
-                  </div>
-                  <div>
-                    • Valor total pago nesta compra:{' '}
-                    <strong>{formatBRL(purchasePreview.totalCost)}</strong>
-                  </div>
-                  <div>
-                    • Novo estoque total:{' '}
-                    <strong>
-                      {formatFriendlyStock(purchasePreview.nextStock, purchaseProduct.unit)}
-                    </strong>
-                  </div>
-                  <div>
-                    • Novo custo médio ponderado:{' '}
-                    <strong>
-                      {formatFriendlyCost(purchasePreview.nextAvgCost, purchaseProduct.unit)}
-                    </strong>
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label className="popup-label">Observação / Fornecedor (opcional)</label>
-                <input
-                  type="text"
-                  placeholder="Ex: Peças 4,5kg + 4,2kg, Atacadão..."
-                  value={purchaseNotes}
-                  onChange={(e) => setPurchaseNotes(e.target.value)}
-                  className="popup-field"
-                />
-              </div>
-
-              <div className="popup-footer">
-                <button
-                  type="button"
-                  onClick={() => setPurchaseProduct(null)}
-                  className="eq-btn eq-btn--ghost"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingPurchase || !purchasePreview}
-                  className="eq-btn eq-btn--primary"
-                >
-                  {savingPurchase ? 'Registrando...' : 'Confirmar Entrada'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* JANELA EXTERNA 5: AJUSTE OU PERDA */}
-      {adjustProduct && (
-        <div
-          className="popup-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setAdjustProduct(null)
-          }}
-        >
-          <div className="popup-window popup-window--compact" role="dialog" aria-modal="true" aria-labelledby="modal-ajuste-titulo">
-            <div className="popup-head">
-              <div>
-                <h2 id="modal-ajuste-titulo" className="popup-title">
-                  Ajuste / Perda de Estoque
-                </h2>
-                <p className="popup-subtitle">{adjustProduct.name}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAdjustProduct(null)}
-                className="popup-close-btn"
-                aria-label="Fechar janela"
-              >
-                ×
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveAdjust} className="popup-form">
-              <div className="popup-row-2">
-                <div>
-                  <label className="popup-label">Tipo de Movimentação</label>
-                  <select
-                    value={adjustType}
-                    onChange={(e) => setAdjustType(e.target.value as 'ajuste' | 'perda')}
-                    className="popup-field"
-                  >
-                    <option value="perda">Perda / Descarte</option>
-                    <option value="ajuste">Ajuste (+ ou -)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="popup-label">Unidade Digitada</label>
-                  <select
-                    value={adjustInputUnit}
-                    onChange={(e) => setAdjustInputUnit(e.target.value as InputUnit)}
-                    className="popup-field"
-                  >
-                    {getAllowedInputUnits(adjustProduct.unit as 'g' | 'ml' | 'un').map((u) => (
-                      <option key={u} value={u}>
-                        {u}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="popup-label">Quantidade ({adjustInputUnit}) *</label>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  required
-                  placeholder={
-                    adjustType === 'perda'
-                      ? 'Ex: 0,250 ou 250'
-                      : 'Ex: -0,150 para diminuir ou 0,150 para somar'
-                  }
-                  value={adjustQtyInput}
-                  onChange={(e) => setAdjustQtyInput(e.target.value)}
-                  className="popup-field"
-                />
-              </div>
-
-              <div>
-                <label className="popup-label">Motivo</label>
-                <input
-                  type="text"
-                  placeholder="Ex: Apara/sobra, contagem física..."
-                  value={adjustNotes}
-                  onChange={(e) => setAdjustNotes(e.target.value)}
-                  className="popup-field"
-                />
-              </div>
-
-              <div className="popup-footer">
-                <button
-                  type="button"
-                  onClick={() => setAdjustProduct(null)}
-                  className="eq-btn eq-btn--ghost"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingAdjust}
-                  className="eq-btn eq-btn--primary"
-                >
-                  {savingAdjust ? 'Salvando...' : 'Registrar'}
+                  {restoringProducts ? 'Resgatando...' : 'Resgatar selecionados'}
                 </button>
               </div>
             </form>
