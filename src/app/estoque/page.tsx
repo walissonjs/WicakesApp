@@ -291,15 +291,16 @@ export default function EstoquePage() {
   }, [filteredProducts])
 
 
-  function toggleSelectAllFiltered() {
-    if (allFilteredSelected) {
-      const filteredSet = new Set(filteredProducts.map((p) => p.id))
-      setSelectedIds((prev) => prev.filter((id) => !filteredSet.has(id)))
-    } else {
-      const merged = new Set([...selectedIds, ...filteredProducts.map((p) => p.id)])
-      setSelectedIds(Array.from(merged))
-    }
-  }
+  // Esta função deixou de ser utilizada, pois foi feito o agrupamento de insumos e Revenda
+  // function toggleSelectAllFiltered() {
+  //   if (allFilteredSelected) {
+  //     const filteredSet = new Set(filteredProducts.map((p) => p.id))
+  //     setSelectedIds((prev) => prev.filter((id) => !filteredSet.has(id)))
+  //   } else {
+  //     const merged = new Set([...selectedIds, ...filteredProducts.map((p) => p.id)])
+  //     setSelectedIds(Array.from(merged))
+  //   }
+  // }
 
   function toggleSelectProduct(id: string) {
     setSelectedIds((prev) =>

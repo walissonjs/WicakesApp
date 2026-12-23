@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import type { Product } from '@/lib/types'
 import './cardapio.css'
@@ -693,7 +692,7 @@ export default function CardapioPage() {
                     className="cp-control"
                   >
                     {recipes.length === 0 ? (
-                      <option value="">"Nenhuma receita ativa cadastrada"</option>
+                      <option value="">Nenhuma receita ativa cadastrada</option>
                     ) : (
                       recipes.map((r) => (
                         <option key={r.id} value={r.id}>
@@ -712,7 +711,7 @@ export default function CardapioPage() {
                     className="cp-control"
                   >
                     {resaleProducts.length === 0 ? (
-                      <option value="">"Nenhum produto ativo no estoque"</option>
+                      <option value="">Nenhum produto ativo no estoque</option>
                     ) : (
                       resaleProducts.map((p) => (
                         <option key={p.id} value={p.id}>
