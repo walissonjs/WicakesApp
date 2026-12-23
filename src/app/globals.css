@@ -130,13 +130,7 @@
   pointer-events: none;
 }
 
-.home-footer {
-  text-align: center;
-  padding: 1.5rem;
-  font-size: 0.8rem;
-  color: #9a8589;
-  border-top: 1px solid #ebd6d2;
-}
+
 
 /* PAGE LOGIN CSS */
 
@@ -241,4 +235,15 @@
 .login-button:disabled {
   opacity: 0.7;
   cursor: not-allowed;
+}
+
+/* src/app/globals.css */
+.app-frame {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-main {
+  flex: 1 0 auto;
 }

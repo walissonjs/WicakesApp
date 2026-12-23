@@ -802,3 +802,13 @@
   gap: 0.5rem;
   padding-top: 0.5rem;
 }
+
+.receitas-check-resale {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  color: #6b5a5e;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}

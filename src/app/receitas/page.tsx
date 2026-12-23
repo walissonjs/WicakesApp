@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import type { Product } from '@/lib/types'
 import '@/app/receitas/receitas.css'
@@ -66,6 +65,9 @@ export default function ReceitasPage() {
   // Simulador de Preço de Venda
   const [markupMultiplier, setMarkupMultiplier] = useState('2')
   const [targetSalePrice, setTargetSalePrice] = useState('25,00')
+
+  // Load de todos os produtos para habilitação de checkbox para especificação de combos
+  const [includeResale, setIncludeResale] = useState(false)
 
   const formatBRL = (value: number, decimals = 2) =>
     new Intl.NumberFormat('pt-BR', {
@@ -444,10 +446,26 @@ export default function ReceitasPage() {
     }
   }, [costPerYieldUnit, markupMultiplier, targetSalePrice])
 
+  const productsForIngredients = useMemo(() => {
+    const list = includeResale
+      ? products
+      : products.filter((p) => p.type === 'insumo')
+    return [...list].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  }, [products, includeResale])
+
+useEffect(() => {
+  if (
+    selectedProductId &&
+    !productsForIngredients.some((p) => p.id === selectedProductId)
+  ) {
+    setSelectedProductId(productsForIngredients[0]?.id ?? '')
+  }
+}, [productsForIngredients, selectedProductId])
+
   return (
     <div className="receitas-page">
       <div className="receitas-container">
-        
+
         {/* Cabeçalho */}
         <div className="receitas-header">
           <div>
@@ -507,9 +525,8 @@ export default function ReceitasPage() {
                       <button
                         key={recipe.id}
                         onClick={() => setSelectedRecipeId(recipe.id)}
-                        className={`receita-row-btn ${
-                          isSelected ? 'receita-row-btn--active' : ''
-                        }`}
+                        className={`receita-row-btn ${isSelected ? 'receita-row-btn--active' : ''
+                          }`}
                       >
                         <div>
                           <div className="receita-row-name">{recipe.name}</div>
@@ -633,9 +650,8 @@ export default function ReceitasPage() {
                           </div>
                         </div>
                         <p
-                          className={`metric-value ${
-                            pricingSimulation.profit < 0 ? 'metric-value--loss' : ''
-                          }`}
+                          className={`metric-value ${pricingSimulation.profit < 0 ? 'metric-value--loss' : ''
+                            }`}
                         >
                           {formatBRL(pricingSimulation.profit)}
                         </p>
@@ -660,6 +676,15 @@ export default function ReceitasPage() {
                       <form onSubmit={handleAddIngredient} className="add-ing-form">
                         <div className="add-ing-col-product">
                           <label className="rc-label">Ingrediente (do Estoque)</label>
+                          <label className="receitas-check-resale">
+                            <input
+                              type="checkbox"
+                              checked={includeResale}
+                              onChange={(e) => setIncludeResale(e.target.checked)}
+                            />
+                            Incluir itens de revenda (para combos)
+                          </label>
+                          
                           <select
                             value={selectedProductId}
                             onChange={(e) => {
@@ -668,7 +693,7 @@ export default function ReceitasPage() {
                             }}
                             className="rc-control"
                           >
-                            {products.map((p) => (
+                            {productsForIngredients.map((p) => (
                               <option key={p.id} value={p.id}>
                                 {p.name} ({p.unit})
                               </option>
@@ -770,9 +795,8 @@ export default function ReceitasPage() {
                                   </td>
                                   <td className="comp-td-muted">
                                     {item.unit === 'g' || item.unit === 'ml'
-                                      ? `${formatBRL(item.unitCost * 1000, 2)}/${
-                                          item.unit === 'g' ? 'kg' : 'L'
-                                        }`
+                                      ? `${formatBRL(item.unitCost * 1000, 2)}/${item.unit === 'g' ? 'kg' : 'L'
+                                      }`
                                       : `${formatBRL(item.unitCost, 2)}/un`}
                                   </td>
                                   <td className="comp-td-cost">

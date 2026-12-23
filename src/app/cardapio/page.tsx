@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import type { Product } from '@/lib/types'
 import './cardapio.css'
@@ -174,6 +173,11 @@ export default function CardapioPage() {
     return map
   }, [recipes])
 
+  // Filtragem de Itens apenas REVENDA
+  const resaleProducts = useMemo(
+    () => products.filter((p) => p.type === 'revenda'), [products]
+  )
+
   // Custo unitário calculado de cada receita com base no custo médio dos insumos
   const recipeUnitCostMap = useMemo(() => {
     const totalByRecipe = new Map<string, number>()
@@ -210,7 +214,7 @@ export default function CardapioPage() {
     setItemCategory('pizza')
     setItemType('produzido')
     const defaultRecId = recipes[0]?.id || ''
-    const defaultProdId = products[0]?.id || ''
+    const defaultProdId = resaleProducts[0]?.id || ''
     setSelectedRecipeId(defaultRecId)
     setSelectedProductId(defaultProdId)
     setMarkupInput('2')
@@ -233,7 +237,7 @@ export default function CardapioPage() {
     setItemCategory(item.category)
     setItemType(item.type)
     setSelectedRecipeId(item.recipe_id || recipes[0]?.id || '')
-    setSelectedProductId(item.product_id || products[0]?.id || '')
+    setSelectedProductId(item.product_id || resaleProducts[0]?.id || '')
     setMarkupInput('2')
     setSuggestedPriceInput(
       item.suggested_price != null
@@ -347,10 +351,10 @@ export default function CardapioPage() {
           item.type === 'produzido' && item.recipe_id
             ? Number((recipeUnitCostMap.get(item.recipe_id) ?? item.cost_price).toFixed(2))
             : item.type === 'revenda' && item.product_id
-            ? Number(
+              ? Number(
                 (productMap.get(item.product_id)?.average_cost ?? item.cost_price).toFixed(2)
               )
-            : Number(item.cost_price || 0)
+              : Number(item.cost_price || 0)
 
         if (Number(item.cost_price) !== updatedCost) {
           const { error: upErr } = await supabase
@@ -384,8 +388,8 @@ export default function CardapioPage() {
         item.type === 'produzido' && item.recipe_id
           ? recipeMap.get(item.recipe_id)?.name || ''
           : item.type === 'revenda' && item.product_id
-          ? productMap.get(item.product_id)?.name || ''
-          : ''
+            ? productMap.get(item.product_id)?.name || ''
+            : ''
       return (
         item.name.toLowerCase().includes(term) ||
         linkedName.toLowerCase().includes(term)
@@ -398,20 +402,20 @@ export default function CardapioPage() {
     const avgMargin =
       totalItems > 0
         ? menuItems.reduce((acc, item) => {
-            const sale = Number(item.sale_price) || 0
-            const cost = Number(item.cost_price) || 0
-            if (sale <= 0) return acc
-            return acc + ((sale - cost) / sale) * 100
-          }, 0) / totalItems
+          const sale = Number(item.sale_price) || 0
+          const cost = Number(item.cost_price) || 0
+          if (sale <= 0) return acc
+          return acc + ((sale - cost) / sale) * 100
+        }, 0) / totalItems
         : 0
 
     const avgProfit =
       totalItems > 0
         ? menuItems.reduce((acc, item) => {
-            const sale = Number(item.sale_price) || 0
-            const cost = Number(item.cost_price) || 0
-            return acc + (sale - cost)
-          }, 0) / totalItems
+          const sale = Number(item.sale_price) || 0
+          const cost = Number(item.cost_price) || 0
+          return acc + (sale - cost)
+        }, 0) / totalItems
         : 0
 
     return { totalItems, avgMargin, avgProfit }
@@ -424,7 +428,7 @@ export default function CardapioPage() {
   return (
     <div className="cardapio-page">
       <div className="cardapio-container">
-      
+
         {/* Cabeçalho */}
         <div className="cardapio-header">
           <div>
@@ -480,7 +484,7 @@ export default function CardapioPage() {
         <div className="cardapio-toolbar">
           <input
             type="text"
-            placeholder="Buscar item ou receita/produto vinculado..."
+            placeholder="Buscar Item no Cardápio"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="cardapio-search"
@@ -500,9 +504,8 @@ export default function CardapioPage() {
               <button
                 key={tab.id}
                 onClick={() => setCategoryFilter(tab.id)}
-                className={`cp-filter-btn ${
-                  categoryFilter === tab.id ? 'cp-filter-btn--active' : ''
-                }`}
+                className={`cp-filter-btn ${categoryFilter === tab.id ? 'cp-filter-btn--active' : ''
+                  }`}
               >
                 {tab.label}
               </button>
@@ -551,8 +554,8 @@ export default function CardapioPage() {
                       item.type === 'produzido' && item.recipe_id
                         ? `Receita: ${recipeMap.get(item.recipe_id)?.name || 'Vinculada'}`
                         : item.type === 'revenda' && item.product_id
-                        ? `Estoque: ${productMap.get(item.product_id)?.name || 'Vinculado'}`
-                        : 'Sem vínculo direto'
+                          ? `Estoque: ${productMap.get(item.product_id)?.name || 'Vinculado'}`
+                          : 'Sem vínculo direto'
 
                     return (
                       <tr key={item.id}>
@@ -567,11 +570,10 @@ export default function CardapioPage() {
 
                         <td>
                           <span
-                            className={`cp-badge ${
-                              item.type === 'produzido'
+                            className={`cp-badge ${item.type === 'produzido'
                                 ? 'cp-badge--produzido'
                                 : 'cp-badge--revenda'
-                            }`}
+                              }`}
                           >
                             {item.type === 'produzido' ? 'Produzido' : 'Revenda'}
                           </span>
@@ -633,11 +635,11 @@ export default function CardapioPage() {
 
             <form onSubmit={handleSaveItem} className="cp-modal-form">
               <div>
-                <label className="cp-label">Nome no Cardápio *</label>
+                <label className="cp-label">Nome no Cardápio:</label>
                 <input
                   type="text"
                   required
-                  placeholder="Ex: Pizza Calabresa 30cm, Bolo Vulcão, Coca-Cola Lata"
+                  placeholder="Ex: Pizza Calabresa, Bolo Vulcão, Coca-Cola Lata"
                   value={itemName}
                   onChange={(e) => setItemName(e.target.value)}
                   className="cp-control"
@@ -646,7 +648,7 @@ export default function CardapioPage() {
 
               <div className="cp-grid-2">
                 <div>
-                  <label className="cp-label">Categoria *</label>
+                  <label className="cp-label">Categoria:</label>
                   <select
                     value={itemCategory}
                     onChange={(e) => setItemCategory(e.target.value as MenuCategory)}
@@ -661,21 +663,29 @@ export default function CardapioPage() {
                 </div>
 
                 <div>
-                  <label className="cp-label">Tipo de Item *</label>
+                  <label className="cp-label">Tipo de Item:</label>
                   <select
                     value={itemType}
-                    onChange={(e) => setItemType(e.target.value as MenuItemType)}
+                    onChange={(e) => {
+                      const nextType = e.target.value as MenuItemType
+                      setItemType(nextType)
+                        if (nextType === 'revenda') {
+                          setSelectedProductId((prev) => resaleProducts.some((p) => p.id === prev)
+                          ? prev
+                          : resaleProducts[0]?.id || '')
+                      }
+                    }}
                     className="cp-control"
                   >
-                    <option value="produzido">Produzido (usa Receita)</option>
-                    <option value="revenda">Revenda (usa Estoque)</option>
+                    <option value="produzido">Produção Própria</option>
+                    <option value="revenda">Revenda Produtos</option>
                   </select>
                 </div>
               </div>
 
               {itemType === 'produzido' ? (
                 <div>
-                  <label className="cp-label">Receita Vinculada *</label>
+                  <label className="cp-label">Receita Vinculada:</label>
                   <select
                     value={selectedRecipeId}
                     onChange={(e) => setSelectedRecipeId(e.target.value)}
@@ -694,16 +704,16 @@ export default function CardapioPage() {
                 </div>
               ) : (
                 <div>
-                  <label className="cp-label">Produto do Estoque (Revenda) *</label>
+                  <label className="cp-label">Produto do Estoque (Revenda):</label>
                   <select
                     value={selectedProductId}
                     onChange={(e) => setSelectedProductId(e.target.value)}
                     className="cp-control"
                   >
-                    {products.length === 0 ? (
+                    {resaleProducts.length === 0 ? (
                       <option value="">Nenhum produto ativo no estoque</option>
                     ) : (
-                      products.map((p) => (
+                      resaleProducts.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name} ({p.unit})
                         </option>
@@ -726,7 +736,7 @@ export default function CardapioPage() {
 
               <div className="cp-grid-2">
                 <div>
-                  <label className="cp-label">Multiplicador (Markup)</label>
+                  <label className="cp-label">Multiplicador (Markup):</label>
                   <div style={{ display: 'flex', gap: '0.5rem' }}>
                     <input
                       type="text"
@@ -746,7 +756,7 @@ export default function CardapioPage() {
                 </div>
 
                 <div>
-                  <label className="cp-label">Ordem de Exibição</label>
+                  <label className="cp-label">Ordem de Exibição:</label>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -759,11 +769,12 @@ export default function CardapioPage() {
 
               <div className="cp-grid-2">
                 <div>
-                  <label className="cp-label">Preço Sugerido (R$)</label>
+                  <label className="cp-label">Preço Sugerido (R$):
+                  </label>
                   <input
                     type="text"
                     inputMode="decimal"
-                    placeholder="Ex: 39,90"
+                    placeholder="Ex: 30,00"
                     value={suggestedPriceInput}
                     onChange={(e) => setSuggestedPriceInput(e.target.value)}
                     className="cp-control"
@@ -771,12 +782,12 @@ export default function CardapioPage() {
                 </div>
 
                 <div>
-                  <label className="cp-label">Preço de Venda (R$) *</label>
+                  <label className="cp-label">Preço de Venda (R$):</label>
                   <input
                     type="text"
                     inputMode="decimal"
                     required
-                    placeholder="Ex: 42,00"
+                    placeholder="Ex: 32,00"
                     value={salePriceInput}
                     onChange={(e) => setSalePriceInput(e.target.value)}
                     className="cp-control"

@@ -362,7 +362,7 @@ export default function PedidosPage() {
 
   async function handleCalculateDeliveryFee() {
     if (!deliveryAddress.trim()) {
-      setError('Digite o endereço de entrega antes de calcular a taxa.')
+      setError('Informe o endereço de entrega.')
       return
     }
 
@@ -383,7 +383,7 @@ export default function PedidosPage() {
       }
 
       if (!res.ok || typeof data.distanceKm !== 'number') {
-        setError(data.error || 'Não foi possível calcular a distância para este endereço.')
+        setError(data.error || 'Verifique se o endereço está correto!')
         setCalculatingFee(false)
         return
       }
@@ -1111,7 +1111,7 @@ export default function PedidosPage() {
                       <div className="pd-address-calc-row">
                         <input
                           type="text"
-                          placeholder="Rua, número, bairro — ex: Av. Godofredo Maciel, 1200 - Maraponga"
+                          placeholder="Ex: Av. Godofredo Maciel, 1200 - Maraponga"
                           value={deliveryAddress}
                           onChange={(e) => {
                             setDeliveryAddress(e.target.value)
@@ -1119,15 +1119,7 @@ export default function PedidosPage() {
                           }}
                           className="pd-field"
                         />
-                        <button
-                          type="button"
-                          onClick={handleCalculateDeliveryFee}
-                          disabled={calculatingFee || !deliveryAddress.trim()}
-                          className="pd-btn pd-btn--gold-sm"
-                          style={{ whiteSpace: 'nowrap', padding: '8px 12px' }}
-                        >
-                          {calculatingFee ? 'Calculando...' : 'Calcular taxa de entrega'}
-                        </button>
+                        
                       </div>
                       {feeInfoMsg && (
                         <p className="pd-customer-meta" style={{ color: '#065f46', fontWeight: 600 }}>
@@ -1135,7 +1127,15 @@ export default function PedidosPage() {
                         </p>
                       )}
                     </div>
-
+                      <button
+                          type="button"
+                          onClick={handleCalculateDeliveryFee}
+                          disabled={calculatingFee || !deliveryAddress.trim()}
+                          className="pd-btn pd-btn--gold-sm"
+                          style={{ whiteSpace: 'nowrap', padding: '8px 12px' }}
+                        >
+                          {calculatingFee ? 'Calculando...' : 'Calcular Taxa'}
+                      </button>
                     <div className="pd-grid-2">
                       <div>
                         <label className="pd-label">Distância (km)</label>

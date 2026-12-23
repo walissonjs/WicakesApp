@@ -75,13 +75,7 @@ export default function HomePage() {
             </Link>
           ))}
         </div>
-      </section>
-
-      <footer className="home-footer">
-        <p>Wicakes Delícias - Aplicação para Gestão interna</p>
-        <p>© WICAKES DELÍCIAS 2026 | Todos os direitos reservados.</p>
-
-      </footer>
+      </section>      
     </div>
   )
 }

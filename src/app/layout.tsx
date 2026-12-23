@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Navbar from '@/components/Navbar'
 import './globals.css'
+import {Footer} from '@/app/Footer'
 
 export const metadata: Metadata = {
   title: 'Wicakes: App de Gestão Interna',
@@ -19,6 +20,7 @@ export default function RootLayout({
       <body>
         <Navbar />
         <main>{children}</main>
+          <div><Footer/></div>
       </body>
     </html>
   )
