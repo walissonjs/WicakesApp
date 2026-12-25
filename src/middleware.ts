@@ -72,7 +72,8 @@ export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
 
   const isPublicRoute =
-    pathname === '/login' || pathname === '/redefinir-senha'
+    pathname === '/login' || pathname === '/redefinir-senha' || 
+    pathname.startsWith('/api/')
 
   // Não logado → só rotas públicas
   if (!user && !isPublicRoute) {
@@ -119,6 +120,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|api/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }

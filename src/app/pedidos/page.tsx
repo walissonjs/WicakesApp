@@ -74,14 +74,17 @@ interface DeliveryFeeRule {
   max_km: number
   fee: number
 }
+const MAX_DELIVERY_KM = 8 // Limite máximo para entregas
 
 const DEFAULT_DELIVERY_RULES: DeliveryFeeRule[] = [
-  { min_km: 0, max_km: 1, fee: 5.0 },
-  { min_km: 1, max_km: 2, fee: 6.0 },
-  { min_km: 2, max_km: 3, fee: 7.0 },
-  { min_km: 3, max_km: 4, fee: 8.0 },
-  { min_km: 4, max_km: 5, fee: 9.0 },
-  { min_km: 5, max_km: 999, fee: 10.0 },
+  { min_km: 0, max_km: 1, fee: 5 },
+  { min_km: 1, max_km: 2, fee: 6 },
+  { min_km: 2, max_km: 3, fee: 7 },
+  { min_km: 3, max_km: 4, fee: 8 },
+  { min_km: 4, max_km: 5, fee: 9 },
+  { min_km: 5, max_km: 6, fee: 10 },
+  { min_km: 6, max_km: 7, fee: 11 },
+  { min_km: 7, max_km: 8, fee: 12 },
 ]
 
 function parsePtNumber(raw: string): number {
@@ -93,12 +96,17 @@ function parsePtNumber(raw: string): number {
   return parseFloat(cleaned.replace(',', '.')) || 0
 }
 
-function getFeeByDistance(km: number, rules: DeliveryFeeRule[]): number {
+/** Retorna a taxa ou null se estiver fora da área de entrega */
+function getFeeByDistance(km: number, rules: DeliveryFeeRule[]): number | null {
   if (km <= 0) return 0
+  if (km > MAX_DELIVERY_KM) return null
+
   const match = rules.find((r) => km > r.min_km && km <= r.max_km)
-  if (match) return Number(match.fee) || 0
+  if (match) return Number(match.fee)
+
+  // fallback seguro dentro do limite
   if (km <= 1) return Number(rules[0]?.fee) || 5
-  return Number(rules[rules.length - 1]?.fee) || 10
+  return Number(rules[rules.length - 1]?.fee) || 12
 }
 
 export default function PedidosPage() {
@@ -375,35 +383,76 @@ export default function PedidosPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ address: deliveryAddress.trim() }),
+        redirect: 'manual', // evita seguir redirect 307 sem perceber
       })
 
-      const data = (await res.json()) as {
+      // Redirect inesperado (ex.: middleware mandando para /login)
+      if (res.status === 307 || res.status === 308 || res.type === 'opaqueredirect') {
+        setError(
+          'A API de distância foi redirecionada (verifique o middleware / login).'
+        )
+        return
+      }
+
+      let data: {
         distanceKm?: number
+        matchedDestination?: string
         error?: string
+      } = {}
+
+      try {
+        data = await res.json()
+      } catch {
+        setError(
+          `Resposta inválida da API (status ${res.status}). Tente de novo ou informe o km manualmente.`
+        )
+        return
       }
 
       if (!res.ok || typeof data.distanceKm !== 'number') {
-        setError(data.error || 'Verifique se o endereço está correto!')
-        setCalculatingFee(false)
+        setError(
+          data.error ||
+          'Não foi possível calcular. Confira o endereço ou digite o km manualmente.'
+        )
         return
       }
 
       const km = data.distanceKm
+
+      if (km > MAX_DELIVERY_KM) {
+        setDistanceKmInput(String(km).replace('.', '.'))
+        setCustomFeeInput('')
+        setFeeInfoMsg(null)
+        setError(`Distância estimada: ${String(km).replace('.', '.')} km. `
+          + `Não realizamos entrega acima de ${MAX_DELIVERY_KM} KM. `
+          + `Trate diretamente com o proprietário a possibilidade de envio.`)
+        return
+      }
+
       const calculatedFee = getFeeByDistance(km, deliveryRules)
+      if (calculatedFee === null) {
+        setError(`Distância fora da área de entrega (máx. ${MAX_DELIVERY_KM} km).`)
+        return
+      }
 
       setDistanceKmInput(String(km).replace('.', ','))
       setCustomFeeInput(calculatedFee.toFixed(2).replace('.', ','))
       setFeeInfoMsg(
-        `Distância estimada: ${String(km).replace('.', ',')} km → Taxa: ${formatBRL(calculatedFee)}`
+        `Distância estimada: ${String(km).replace('.', ',')} km → Taxa: ${formatBRL(
+          calculatedFee
+        )}`
       )
+
     } catch {
-      setError('Falha ao consultar o cálculo de distância. Você pode digitar o km manualmente.')
+      setError(
+        'Falha ao consultar o cálculo de distância. Você pode digitar o km manualmente.'
+      )
     } finally {
       setCalculatingFee(false)
     }
   }
 
-    const orderDraftTotals = useMemo(() => {
+  const orderDraftTotals = useMemo(() => {
     const subtotalProducts = cart.reduce(
       (acc, c) => acc + Number(c.menuItem.sale_price || 0) * Number(c.quantity || 0),
       0
@@ -412,15 +461,18 @@ export default function PedidosPage() {
       (acc, c) => acc + Number(c.menuItem.cost_price || 0) * Number(c.quantity || 0),
       0
     )
-    
+
     const km = Math.max(0, parsePtNumber(distanceKmInput))
+
+    const outOfRange = modality === 'entrega' && km > MAX_DELIVERY_KM
+
     const deliveryFee =
-      modality === 'entrega'
+      modality === 'entrega' && !outOfRange
         ? customFeeInput.trim() !== ''
           ? Math.max(0, parsePtNumber(customFeeInput))
           : km > 0
-          ? getFeeByDistance(km, deliveryRules)
-          : 0
+            ? getFeeByDistance(km, deliveryRules) ?? 0
+            : 0
         : 0
 
     const baseTotal = subtotalProducts + deliveryFee
@@ -445,7 +497,9 @@ export default function PedidosPage() {
       cardFeePercent,
       cardFeeValue,
       estimatedProfit,
+      outOfRange,
     }
+
   }, [
     cart,
     modality,
@@ -459,6 +513,20 @@ export default function PedidosPage() {
   ])
 
   async function handleCreateOrder(e: React.FormEvent) {
+    if (modality === 'entrega') {
+      const km = Math.max(0, parsePtNumber(distanceKmInput))
+      if (km > MAX_DELIVERY_KM) {
+        setError(
+          `Não é possível confirmar: distância acima de ${MAX_DELIVERY_KM} km. ` +
+          `Combine com o proprietário antes de registrar o pedido.`
+        )
+        return
+      }
+      if (km <= 0 && !customFeeInput.trim()) {
+        setError('Informe a distância ou calcule a taxa de entrega.')
+        return
+      }
+    }
     e.preventDefault()
     if (cart.length === 0) {
       setError('Adicione pelo menos um item do cardápio ao pedido.')
@@ -824,9 +892,8 @@ export default function PedidosPage() {
 
                         <td>
                           <span
-                            className={`pd-profit-val ${
-                              profit < 0 ? 'pd-profit-val--neg' : ''
-                            }`}
+                            className={`pd-profit-val ${profit < 0 ? 'pd-profit-val--neg' : ''
+                              }`}
                           >
                             {formatBRL(profit)}
                           </span>
@@ -1111,7 +1178,7 @@ export default function PedidosPage() {
                       <div className="pd-address-calc-row">
                         <input
                           type="text"
-                          placeholder="Ex: Av. Godofredo Maciel, 1200 - Maraponga"
+                          placeholder="Ex: Av. Godofredo Maciel, 1200 - Maraponga, Fortaleza/CE"
                           value={deliveryAddress}
                           onChange={(e) => {
                             setDeliveryAddress(e.target.value)
@@ -1119,15 +1186,8 @@ export default function PedidosPage() {
                           }}
                           className="pd-field"
                         />
-                        
-                      </div>
-                      {feeInfoMsg && (
-                        <p className="pd-customer-meta" style={{ color: '#065f46', fontWeight: 600 }}>
-                          {feeInfoMsg}
-                        </p>
-                      )}
-                    </div>
-                      <button
+
+                        <button
                           type="button"
                           onClick={handleCalculateDeliveryFee}
                           disabled={calculatingFee || !deliveryAddress.trim()}
@@ -1135,7 +1195,16 @@ export default function PedidosPage() {
                           style={{ whiteSpace: 'nowrap', padding: '8px 12px' }}
                         >
                           {calculatingFee ? 'Calculando...' : 'Calcular Taxa'}
-                      </button>
+                        </button>
+
+                      </div>
+                      {feeInfoMsg && (
+                        <p className="pd-customer-meta" style={{ color: '#065f46', fontWeight: 600 }}>
+                          {feeInfoMsg}
+                        </p>
+                      )}
+                    </div>
+
                     <div className="pd-grid-2">
                       <div>
                         <label className="pd-label">Distância (km)</label>
@@ -1147,9 +1216,31 @@ export default function PedidosPage() {
                           onChange={(e) => {
                             const nextKmStr = e.target.value
                             setDistanceKmInput(nextKmStr)
+
                             const kmNum = Math.max(0, parsePtNumber(nextKmStr))
-                            const autoFee = kmNum > 0 ? getFeeByDistance(kmNum, deliveryRules) : 0
-                            setCustomFeeInput(autoFee > 0 ? autoFee.toFixed(2).replace('.', ',') : '')
+
+                            if (kmNum > MAX_DELIVERY_KM) {
+                              setCustomFeeInput('')
+                              setFeeInfoMsg(null)
+                              setError(
+                                `Distância acima de ${MAX_DELIVERY_KM} km.`
+                                + `Não realizamos entrega para este local!`
+                                + `Trate com o proprietário se houver exceção.`
+                              )
+                              return
+                            }
+
+                            setError(null)
+
+                            const autoFee = kmNum > 0
+                              ? getFeeByDistance(kmNum, deliveryRules)
+                              : 0
+
+                            setCustomFeeInput(
+                              autoFee && autoFee > 0
+                                ? autoFee.toFixed(2).replace('.', ',')
+                                : ''
+                            )
                           }}
                           className="pd-field"
                         />
@@ -1169,6 +1260,26 @@ export default function PedidosPage() {
                     </div>
                   </>
                 )}
+
+{/* MENU POP-UP PARA AVISO AO USUÁRIO (TAXA DE ENTREGA) */}
+                {modality === 'entrega' && orderDraftTotals.outOfRange && (
+                  <div
+                    className="pd-alert pd-alert--error"
+                    style={{
+                      marginTop: '0.75rem',
+                      padding: '0.75rem 1rem',
+                      borderRadius: '10px',
+                      background: '#fef2f2',
+                      color: '#b91c1c',
+                      fontSize: '0.9rem',
+                      fontWeight: 600,
+                    }}
+                  >
+                    Distância acima de {MAX_DELIVERY_KM} km. Não realizamos entrega para este
+                    local. Trate diretamente com o proprietário a possibilidade de envio.
+                  </div>
+                )}
+
 
                 {paymentMethod === 'cartao' && (
                   <div>
@@ -1194,7 +1305,7 @@ export default function PedidosPage() {
                   <span>Taxa de entrega:</span>
                   <strong>{formatBRL(orderDraftTotals.deliveryFee)}</strong>
                 </div>
-               {paymentMethod === 'cartao' && (
+                {paymentMethod === 'cartao' && (
                   <div className="pd-totals-line">
                     <span>Taxa da maquineta ({orderDraftTotals.cardFeePercent}% — cliente):</span>
                     <strong>+ {formatBRL(orderDraftTotals.cardFeeValue)}</strong>
@@ -1224,7 +1335,11 @@ export default function PedidosPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={savingOrder || cart.length === 0}
+                  disabled={
+                    savingOrder ||
+                    cart.length === 0 ||
+                    (modality === 'entrega' && orderDraftTotals.outOfRange)
+                  }
                   className="pd-btn pd-btn--primary"
                 >
                   {savingOrder ? 'Salvando...' : 'Confirmar Pedido'}
