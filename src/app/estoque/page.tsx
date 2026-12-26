@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useCallback, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Product } from '@/lib/types'
 import './estoque.css'
@@ -179,40 +179,52 @@ export default function EstoquePage() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
-  async function loadProducts() {
-    setLoading(true)
-    setError(null)
+  const loadProducts = useCallback(async () => {
+      setLoading(true)
+      setError(null)
 
-    const { data: activeData, error: activeError } = await supabase
-      .from('products')
-      .select('*')
-      .eq('active', true)
-      .order('name', { ascending: true })
+      const { data: activeData, error: activeError } = await supabase
+        .from('products')
+        .select('*')
+        .eq('active', true)
+        .order('name', { ascending: true })
 
-    const { data: inactiveData, error: inactiveError } = await supabase
-      .from('products')
-      .select('*')
-      .eq('active', false)
-      .order('name', { ascending: true })
+      const { data: inactiveData, error: inactiveError } = await supabase
+        .from('products')
+        .select('*')
+        .eq('active', false)
+        .order('name', { ascending: true })
 
-    if (activeError || inactiveError) {
-      const msg = activeError?.message || inactiveError?.message || 'Erro desconhecido'
-      console.error(activeError || inactiveError)
-      setError(`Erro ao carregar produtos: ${msg}`)
-    } else {
-      const list = (activeData as Product[]) || []
-      const hiddenList = (inactiveData as Product[]) || []
-      setProducts(list)
-      setHiddenProducts(hiddenList)
-      setSelectedIds((prev) => prev.filter((id) => list.some((p) => p.id === id)))
-      setRestoreSelectedIds((prev) => prev.filter((id) => hiddenList.some((p) => p.id === id)))
-    }
-    setLoading(false)
-  }
+      if (activeError || inactiveError) {
+        const msg = activeError?.message || inactiveError?.message || 'Erro desconhecido'
+        console.error(activeError || inactiveError)
+        setError(`Erro ao carregar produtos: ${msg}`)
+      } else {
+        const list = (activeData as Product[]) || []
+        const hiddenList = (inactiveData as Product[]) || []
+        setProducts(list)
+        setHiddenProducts(hiddenList)
+        setSelectedIds((prev) => prev.filter((id) => list.some((p) => p.id === id)))
+        setRestoreSelectedIds((prev) => prev.filter((id) => hiddenList.some((p) => p.id === id)))
+      }
+      setLoading(false)
+  }, [supabase])
 
   useEffect(() => {
-    loadProducts()
-  }, [])
+    let cancelled = false
+
+    async function run() {
+      await loadProducts()
+    }
+
+    if (!cancelled) {
+      void run()
+    }
+
+    return () => {
+      cancelled = true
+    }
+  }, [loadProducts])
 
   function notifySuccess(msg: string) {
     setSuccessMsg(msg)
@@ -280,9 +292,9 @@ export default function EstoquePage() {
     })
   }, [products, search, filterType])
 
-  const allFilteredSelected =
-    filteredProducts.length > 0 &&
-    filteredProducts.every((p) => selectedIds.includes(p.id))
+  // const allFilteredSelected =
+  //   filteredProducts.length > 0 &&
+  //   filteredProducts.every((p) => selectedIds.includes(p.id))
 
   const groupedProducts = useMemo(() => {
     const insumos = filteredProducts.filter((p) => p.type === 'insumo')
@@ -701,7 +713,7 @@ export default function EstoquePage() {
     return { main: `${formatBRL(cost, 2)}/un`, sub: null }
   }
 
-// RENDERIZAÇÃO DA TABELA COM AS FUNÇÕES DOS BOTÕES DE AGRUPAR OU LISTA FUNCIONAL
+  // RENDERIZAÇÃO DA TABELA COM AS FUNÇÕES DOS BOTÕES DE AGRUPAR OU LISTA FUNCIONAL
   function renderProductRows(list: Product[]) {
     return list.map((p) => {
       const isCritical = Number(p.current_stock) <= Number(p.min_stock)
@@ -896,7 +908,7 @@ export default function EstoquePage() {
                 {tab.label}
               </button>
             ))}
-                        
+
           </div>
         </div>
 
