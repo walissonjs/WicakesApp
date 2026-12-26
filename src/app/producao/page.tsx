@@ -62,12 +62,13 @@ export default function ProducaoPage() {
   const [error, setError] = useState<string | null>(null)
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
-  const [nowTick, setNowTick] = useState(Date.now())
+  const [nowTick, setNowTick] = useState<number>(0)
 
   // Atualiza o “tempo na fila” a cada 30s
   useEffect(() => {
-    const id = window.setInterval(() => setNowTick(Date.now()), 30000)
-    return () => window.clearInterval(id)
+    setNowTick(Date.now())
+    const id = setInterval(() => setNowTick(Date.now()), 30000)
+    return () => clearInterval(id)
   }, [])
 
   const loadQueue = useCallback(async () => {

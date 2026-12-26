@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
 import type { User } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
@@ -148,9 +149,12 @@ export default function Navbar() {
     <header className="wicakes-navbar">
       <div className="wicakes-navbar-inner">
         <Link href={user ? '/' : '/login'} className="wicakes-navbar-brand">
-          <img
+          <Image   
             src="/Wicakes_logo.webp"
             alt="Logo WI CAKES"
+            width={140}
+            height={40}
+            priority
             className="wicakes-navbar-logo"
           />
           <div className="wicakes-navbar-title-wrap">

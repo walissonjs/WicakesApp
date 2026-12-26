@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import './pedidos.css'
 
@@ -164,6 +164,12 @@ export default function PedidosPage() {
   const [selectedMenuId, setSelectedMenuId] = useState('')
   const [draftQtyInput, setDraftQtyInput] = useState('1')
   const [cart, setCart] = useState<DraftCartItem[]>([])
+  
+  const selectedMenuIdRef = useRef(selectedMenuId)
+  useEffect(() => {
+    selectedMenuIdRef.current = selectedMenuId
+  }, [selectedMenuId])
+  
 
   // Pop-up: Detalhes do Pedido
   const [detailOrder, setDetailOrder] = useState<OrderRow | null>(null)
@@ -205,90 +211,102 @@ export default function PedidosPage() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
-  async function loadAllData() {
-    setLoading(true)
-    setError(null)
+  const loadAllData = useCallback(async () => {
+      setLoading(true)
+      setError(null)
 
-    const [ordersRes, customersRes, menuRes, itemsRes, settingsRes] = await Promise.all([
-      supabase.from('orders').select('*').order('order_number', { ascending: false }),
-      supabase.from('customers').select('*').order('full_name', { ascending: true }),
-      supabase
-        .from('menu_items')
-        .select('*')
-        .eq('active', true)
-        .order('sort_order', { ascending: true })
-        .order('name', { ascending: true }),
-      supabase.from('order_items').select('*'),
-      supabase.from('settings').select('key, value'),
-    ])
+      const [ordersRes, customersRes, menuRes, itemsRes, settingsRes] = await Promise.all([
+        supabase.from('orders').select('*').order('order_number', { ascending: false }),
+        supabase.from('customers').select('*').order('full_name', { ascending: true }),
+        supabase
+          .from('menu_items')
+          .select('*')
+          .eq('active', true)
+          .order('sort_order', { ascending: true })
+          .order('name', { ascending: true }),
+        supabase.from('order_items').select('*'),
+        supabase.from('settings').select('key, value'),
+      ])
 
-    if (ordersRes.error || customersRes.error || menuRes.error || itemsRes.error) {
-      const msg =
-        ordersRes.error?.message ||
-        customersRes.error?.message ||
-        menuRes.error?.message ||
-        itemsRes.error?.message ||
-        'Erro ao carregar pedidos'
-      console.error(ordersRes.error || customersRes.error || menuRes.error || itemsRes.error)
-      setError(`Erro ao carregar pedidos: ${msg}`)
-      setLoading(false)
-      return
-    }
+      if (ordersRes.error || customersRes.error || menuRes.error || itemsRes.error) {
+        const msg =
+          ordersRes.error?.message ||
+          customersRes.error?.message ||
+          menuRes.error?.message ||
+          itemsRes.error?.message ||
+          'Erro ao carregar pedidos'
+        console.error(ordersRes.error || customersRes.error || menuRes.error || itemsRes.error)
+        setError(`Erro ao carregar pedidos: ${msg}`)
+        setLoading(false)
+        return
+      }
 
-    const loadedCustomers = (customersRes.data as CustomerRow[]) || []
-    const loadedMenu = (menuRes.data as MenuItemRow[]) || []
-    const loadedItems = (itemsRes.data as OrderItemRow[]) || []
+      const loadedCustomers = (customersRes.data as CustomerRow[]) || []
+      const loadedMenu = (menuRes.data as MenuItemRow[]) || []
+      const loadedItems = (itemsRes.data as OrderItemRow[]) || []
 
-    const customerById = new Map<string, CustomerRow>()
-    loadedCustomers.forEach((c) => customerById.set(c.id, c))
+      const customerById = new Map<string, CustomerRow>()
+      loadedCustomers.forEach((c) => customerById.set(c.id, c))
 
-    const loadedOrders = ((ordersRes.data as OrderRow[]) || []).map((ord) => ({
-      ...ord,
-      customer: ord.customer_id ? customerById.get(ord.customer_id) || null : null,
-    }))
+      const loadedOrders = ((ordersRes.data as OrderRow[]) || []).map((ord) => ({
+        ...ord,
+        customer: ord.customer_id ? customerById.get(ord.customer_id) || null : null,
+      }))
 
-    setCustomers(loadedCustomers)
-    setMenuItems(loadedMenu)
-    setAllOrderItems(loadedItems)
-    setOrders(loadedOrders)
+      setCustomers(loadedCustomers)
+      setMenuItems(loadedMenu)
+      setAllOrderItems(loadedItems)
+      setOrders(loadedOrders)
 
-    if (loadedMenu.length > 0 && !selectedMenuId) {
-      setSelectedMenuId(loadedMenu[0].id)
-    }
+      if (loadedMenu.length > 0 && !selectedMenuIdRef.current) {
+        setSelectedMenuId(loadedMenu[0].id)
+      }
 
-    if (!settingsRes.error && settingsRes.data) {
-      for (const row of settingsRes.data as { key: string; value: unknown }[]) {
-        if (row.key === 'delivery_fee_rules') {
-          if (Array.isArray(row.value)) {
-            setDeliveryRules(row.value as DeliveryFeeRule[])
-          } else if (typeof row.value === 'string') {
-            try {
-              const parsedRules = JSON.parse(row.value) as DeliveryFeeRule[]
-              if (Array.isArray(parsedRules) && parsedRules.length > 0) {
-                setDeliveryRules(parsedRules)
+      if (!settingsRes.error && settingsRes.data) {
+        for (const row of settingsRes.data as { key: string; value: unknown }[]) {
+          if (row.key === 'delivery_fee_rules') {
+            if (Array.isArray(row.value)) {
+              setDeliveryRules(row.value as DeliveryFeeRule[])
+            } else if (typeof row.value === 'string') {
+              try {
+                const parsedRules = JSON.parse(row.value) as DeliveryFeeRule[]
+                if (Array.isArray(parsedRules) && parsedRules.length > 0) {
+                  setDeliveryRules(parsedRules)
+                }
+              } catch {
+                // mantém DEFAULT_DELIVERY_RULES
               }
-            } catch {
-              // mantém DEFAULT_DELIVERY_RULES
             }
           }
-        }
-        if (row.key === 'card_fee_credit') {
-          const n = Number(String(row.value).replace(/"/g, ''))
-          if (!Number.isNaN(n)) setCreditFeePercent(n)
-        }
-        if (row.key === 'card_fee_debit') {
-          const n = Number(String(row.value).replace(/"/g, ''))
-          if (!Number.isNaN(n)) setDebitFeePercent(n)
+          if (row.key === 'card_fee_credit') {
+            const n = Number(String(row.value).replace(/"/g, ''))
+            if (!Number.isNaN(n)) setCreditFeePercent(n)
+          }
+          if (row.key === 'card_fee_debit') {
+            const n = Number(String(row.value).replace(/"/g, ''))
+            if (!Number.isNaN(n)) setDebitFeePercent(n)
+          }
         }
       }
-    }
 
-    setLoading(false)
-  }
+      setLoading(false)
+  }, [supabase])
 
   useEffect(() => {
-    loadAllData()
-  }, [])
+    let cancelled = false
+
+    async function run() {
+      await loadAllData()
+    }
+
+    if (!cancelled) {
+      void run()
+    }
+
+    return () => {
+      cancelled = true
+    }
+  }, [loadAllData])
 
   const menuById = useMemo(() => {
     const map = new Map<string, MenuItemRow>()

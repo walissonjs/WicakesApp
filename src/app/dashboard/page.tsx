@@ -73,13 +73,31 @@ export default function DashboardPage() {
   // Verificação de Tempo em produção
   const LATE_AFTER_MINUTES = 30
 
-  function minutesSince(iso: string): number {
-    const diff = Date.now() - new Date(iso).getTime()
+  const [nowMs, setNowMs] = useState<number>(0)
+
+useEffect(() => {
+  const updateNow = () => setNowMs(Date.now())
+  const timeoutId = setTimeout(updateNow, 0)
+  const intervalId = setInterval(updateNow, 30000)
+
+  return () => {
+    clearTimeout(timeoutId)
+    clearInterval(intervalId)
+  }
+}, [])
+
+  function minutesSince(iso: string, refMs: number): number {
+    if (!refMs) return 0
+    const diff = refMs - new Date(iso).getTime()
     return Math.max(0, Math.floor(diff / 60000))
   }
 
-  function isSameDay(iso: string, ref = new Date()): boolean {
+  function isSameDay(iso: string, refMs: number): boolean {
+    if (!refMs) return false
+
     const d = new Date(iso)
+    const ref = new Date(refMs)
+    
     return (
       d.getFullYear() === ref.getFullYear() &&
       d.getMonth() === ref.getMonth() &&
@@ -87,51 +105,53 @@ export default function DashboardPage() {
     )
   }
 
-  // Verificação de Pedidos em Atraso (considerando + de 40 min)
 
-  const opsMetrics = useMemo(() => {
-    const inProduction = orders.filter((o) => o.status === 'em_producao')
+const opsMetrics = useMemo(() => {
+  const inProduction = orders.filter((o) => o.status === 'em_producao')
 
-    const lateOrders = inProduction
-      .map((o) => ({
-        ...o,
-        minutes: minutesSince(o.order_date),
-      }))
-      .filter((o) => o.minutes >= LATE_AFTER_MINUTES)
-      .sort((a, b) => b.minutes - a.minutes)
+  const lateOrders = inProduction
+    .map((o) => ({
+      ...o,
+      minutes: minutesSince(o.order_date, nowMs),
+    }))
+    .filter((o) => o.minutes >= LATE_AFTER_MINUTES)
+    .sort((a, b) => b.minutes - a.minutes)
 
-    const avgQueueMinutes =
-      inProduction.length > 0
-        ? Math.round(
-          inProduction.reduce((acc, o) => acc + minutesSince(o.order_date), 0) /
-          inProduction.length
+  const avgQueueMinutes =
+    inProduction.length > 0
+      ? Math.round(
+          inProduction.reduce(
+            (acc, o) => acc + minutesSince(o.order_date, nowMs),
+            0
+          ) / inProduction.length
         )
-        : 0
+      : 0
 
-    const todayOrders = orders.filter(
-      (o) => o.status !== 'cancelado' && isSameDay(o.order_date)
-    )
+  const todayOrders = orders.filter(
+    (o) => o.status !== 'cancelado' && isSameDay(o.order_date, nowMs)
+  )
 
-    const todayRevenue = todayOrders.reduce(
-      (acc, o) => acc + Number(o.total_amount || 0),
-      0
-    )
+  const todayRevenue = todayOrders.reduce(
+    (acc, o) => acc + Number(o.total_amount || 0),
+    0
+  )
 
-    const todayProfit = todayOrders.reduce(
-      (acc, o) => acc + Number(o.profit || 0),
-      0
-    )
+  const todayProfit = todayOrders.reduce(
+    (acc, o) => acc + Number(o.profit || 0),
+    0
+  )
 
-    return {
-      inProductionCount: inProduction.length,
-      lateCount: lateOrders.length,
-      lateOrders,
-      avgQueueMinutes,
-      todayCount: todayOrders.length,
-      todayRevenue,
-      todayProfit,
-    }
-  }, [orders])
+  return {
+    inProductionCount: inProduction.length,
+    lateCount: lateOrders.length,
+    lateOrders,
+    avgQueueMinutes,
+    todayCount: todayOrders.length,
+    todayRevenue,
+    todayProfit,
+    minutesSince: (iso: string) => minutesSince(iso, nowMs),
+  }
+}, [orders, nowMs])
 
 
   const allExpanded = Object.values(openGroups).every(Boolean)

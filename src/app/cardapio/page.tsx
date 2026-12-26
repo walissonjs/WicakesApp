@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Product } from '@/lib/types'
 import './cardapio.css'
@@ -100,7 +100,18 @@ export default function CardapioPage() {
     setTimeout(() => setSuccessMsg(null), 4000)
   }
 
-  async function loadAllData() {
+  const selectedRecipeIdRef = useRef(selectedRecipeId)
+  const selectedProductIdRef = useRef(selectedProductId)
+
+  useEffect(() => {
+    selectedRecipeIdRef.current = selectedRecipeId
+  }, [selectedRecipeId])
+
+  useEffect(() => {
+    selectedProductIdRef.current = selectedProductId
+  }, [selectedProductId])
+
+  const loadAllData = useCallback(async () => {
     setLoading(true)
     setError(null)
 
@@ -147,19 +158,31 @@ export default function CardapioPage() {
     setIngredients(loadedIng)
     setProducts(loadedProducts)
 
-    if (loadedRecipes.length > 0 && !selectedRecipeId) {
+    if (loadedRecipes.length > 0 && !selectedRecipeIdRef.current) {
       setSelectedRecipeId(loadedRecipes[0].id)
     }
-    if (loadedProducts.length > 0 && !selectedProductId) {
+    if (loadedProducts.length > 0 && !selectedProductIdRef.current) {
       setSelectedProductId(loadedProducts[0].id)
     }
 
     setLoading(false)
-  }
+  }, [supabase])
 
   useEffect(() => {
-    loadAllData()
-  }, [])
+    let cancelled = false
+
+    async function run() {
+      await loadAllData()
+    }
+
+    if (!cancelled) {
+      void run()
+    }
+
+    return () => {
+      cancelled = true
+    }
+  }, [loadAllData])
 
   const productMap = useMemo(() => {
     const map = new Map<string, Product>()
@@ -571,8 +594,8 @@ export default function CardapioPage() {
                         <td>
                           <span
                             className={`cp-badge ${item.type === 'produzido'
-                                ? 'cp-badge--produzido'
-                                : 'cp-badge--revenda'
+                              ? 'cp-badge--produzido'
+                              : 'cp-badge--revenda'
                               }`}
                           >
                             {item.type === 'produzido' ? 'Produzido' : 'Revenda'}
@@ -669,8 +692,8 @@ export default function CardapioPage() {
                     onChange={(e) => {
                       const nextType = e.target.value as MenuItemType
                       setItemType(nextType)
-                        if (nextType === 'revenda') {
-                          setSelectedProductId((prev) => resaleProducts.some((p) => p.id === prev)
+                      if (nextType === 'revenda') {
+                        setSelectedProductId((prev) => resaleProducts.some((p) => p.id === prev)
                           ? prev
                           : resaleProducts[0]?.id || '')
                       }

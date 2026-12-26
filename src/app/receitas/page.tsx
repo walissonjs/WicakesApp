@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { Product } from '@/lib/types'
 import '@/app/receitas/receitas.css'
@@ -88,7 +88,12 @@ export default function ReceitasPage() {
     setTimeout(() => setSuccessMsg(null), 4000)
   }
 
-  async function loadAllData() {
+  const selectedProductIdRef = useRef(selectedProductId)
+useEffect(() => {
+  selectedProductIdRef.current = selectedProductId
+}, [selectedProductId])
+
+const loadAllData = useCallback(async () => {
     setLoading(true)
     setError(null)
 
@@ -134,16 +139,28 @@ export default function ReceitasPage() {
       setSelectedRecipeId(null)
     }
 
-    if (productList.length > 0 && !selectedProductId) {
+    if (productList.length > 0 && !selectedProductIdRef.current) {
       setSelectedProductId(productList[0].id)
     }
 
     setLoading(false)
+}, [supabase])
+
+useEffect(() => {
+  let cancelled = false
+
+  async function run() {
+    await loadAllData()
   }
 
-  useEffect(() => {
-    loadAllData()
-  }, [])
+  if (!cancelled) {
+    void run()
+  }
+
+  return () => {
+    cancelled = true
+  }
+}, [loadAllData])
 
   const productMap = useMemo(() => {
     const map = new Map<string, Product>()
