@@ -62,11 +62,11 @@ export default function LoginPage() {
     }
 
     if (profile.role === 'admin') {
-      router.push('/estoque')
-    } else if (profile.role === 'cozinha') {
-      router.push('/pedidos')
+      router.push('/dashboard')
+    } else if (profile.role === 'producao') {
+      router.push('/producao')
     } else {
-      router.push('/pedidos')
+      router.push('/estoque')
     }
 
     router.refresh()

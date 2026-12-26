@@ -95,7 +95,7 @@
 .pd-btn--ghost {
   background-color: #ffffff;
   color: #5c3a32;
-  border: 1px solid #dec7a6;
+  border: 1px solid #ecd9bf;
   padding: 8px 14px;
   font-size: 13px;
 }
@@ -112,20 +112,33 @@
   font-size: 12px;
 }
 
+
+.pd-btn--gold-sm2 {
+  background-color: #fffbf4;
+  color: #7a4e1d;
+  border: 1px solid #dec7a6;
+  padding: 6px 10px;
+  font-size: 12px;
+}
 .pd-btn--gold-sm:hover:not(:disabled) {
-  background-color: #f8eedc;
+  background-color: #f8eedc}
+
+.pd-btn--gold-sm2:hover:not(:disabled) {
+  background-color: #146314;
+  color: white;
 }
 
 .pd-btn--wine-sm {
   background-color: #8b1538;
-  color: #ffffff;
+  color: white;
   border: 1px solid #8b1538;
   padding: 6px 10px;
   font-size: 12px;
 }
 
 .pd-btn--wine-sm:hover:not(:disabled) {
-  background-color: #6e0f2c;
+  background-color: #097a9c;
+  border: 1px solid #05465a;
 }
 
 .pd-btn--danger-sm {
@@ -137,7 +150,8 @@
 }
 
 .pd-btn--danger-sm:hover:not(:disabled) {
-  background-color: #fef2f2;
+  background-color: #ce0707;
+  color: #ffffff
 }
 
 /* Alertas */
@@ -311,7 +325,7 @@
 .pd-table {
   width: 100%;
   border-collapse: collapse;
-  text-align: left;
+  text-align: center;
   font-size: 13.5px;
 }
 
@@ -417,8 +431,12 @@
 
 .pd-th-right,
 .pd-td-right {
-  text-align: right !important;
-  white-space: nowrap;
+  display: 'inline-flex';
+  align-items: center;
+  justify-content: center;
+  text-align: center !important;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .pd-td-right button + button {

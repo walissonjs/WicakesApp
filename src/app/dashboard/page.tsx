@@ -70,6 +70,70 @@ export default function DashboardPage() {
     fiado_e_ranking: true,
   })
 
+  // Verificação de Tempo em produção
+  const LATE_AFTER_MINUTES = 30
+
+  function minutesSince(iso: string): number {
+    const diff = Date.now() - new Date(iso).getTime()
+    return Math.max(0, Math.floor(diff / 60000))
+  }
+
+  function isSameDay(iso: string, ref = new Date()): boolean {
+    const d = new Date(iso)
+    return (
+      d.getFullYear() === ref.getFullYear() &&
+      d.getMonth() === ref.getMonth() &&
+      d.getDate() === ref.getDate()
+    )
+  }
+
+  // Verificação de Pedidos em Atraso (considerando + de 40 min)
+
+  const opsMetrics = useMemo(() => {
+    const inProduction = orders.filter((o) => o.status === 'em_producao')
+
+    const lateOrders = inProduction
+      .map((o) => ({
+        ...o,
+        minutes: minutesSince(o.order_date),
+      }))
+      .filter((o) => o.minutes >= LATE_AFTER_MINUTES)
+      .sort((a, b) => b.minutes - a.minutes)
+
+    const avgQueueMinutes =
+      inProduction.length > 0
+        ? Math.round(
+          inProduction.reduce((acc, o) => acc + minutesSince(o.order_date), 0) /
+          inProduction.length
+        )
+        : 0
+
+    const todayOrders = orders.filter(
+      (o) => o.status !== 'cancelado' && isSameDay(o.order_date)
+    )
+
+    const todayRevenue = todayOrders.reduce(
+      (acc, o) => acc + Number(o.total_amount || 0),
+      0
+    )
+
+    const todayProfit = todayOrders.reduce(
+      (acc, o) => acc + Number(o.profit || 0),
+      0
+    )
+
+    return {
+      inProductionCount: inProduction.length,
+      lateCount: lateOrders.length,
+      lateOrders,
+      avgQueueMinutes,
+      todayCount: todayOrders.length,
+      todayRevenue,
+      todayProfit,
+    }
+  }, [orders])
+
+
   const allExpanded = Object.values(openGroups).every(Boolean)
 
   function toggleGroup(key: GroupKey) {
@@ -326,9 +390,8 @@ export default function DashboardPage() {
                   key={btn.id}
                   type="button"
                   onClick={() => setPeriod(btn.id)}
-                  className={`dash-filter-btn ${
-                    period === btn.id ? 'dash-filter-btn--active' : ''
-                  }`}
+                  className={`dash-filter-btn ${period === btn.id ? 'dash-filter-btn--active' : ''
+                    }`}
                 >
                   {btn.label}
                 </button>
@@ -354,6 +417,80 @@ export default function DashboardPage() {
           </div>
         ) : (
           <>
+
+            {/* CARDS DE VERIFICAÇÃO DA EQUIPE DE PRODUÇÃO */}
+            <section className="dash-ops-grid">
+              <div className="dash-ops-card">
+                <span className="dash-ops-label">Em produção</span>
+                <strong className="dash-ops-value">{opsMetrics.inProductionCount}</strong>
+              </div>
+
+              <div className={`dash-ops-card ${opsMetrics.lateCount > 0 ? 'dash-ops-card--alert' : ''}`}>
+                <span className="dash-ops-label">Atrasados (≥ {LATE_AFTER_MINUTES} min)</span>
+                <strong className="dash-ops-value">{opsMetrics.lateCount}</strong>
+              </div>
+
+              <div className="dash-ops-card">
+                <span className="dash-ops-label">Tempo médio na fila</span>
+                <strong className="dash-ops-value">{opsMetrics.avgQueueMinutes} min</strong>
+              </div>
+
+              <div className="dash-ops-card">
+                <span className="dash-ops-label">Pedidos hoje</span>
+                <strong className="dash-ops-value">{opsMetrics.todayCount}</strong>
+              </div>
+
+              <div className="dash-ops-card">
+                <span className="dash-ops-label">Faturamento hoje</span>
+                <strong className="dash-ops-value">
+                  {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
+                    opsMetrics.todayRevenue
+                  )}
+                </strong>
+              </div>
+
+              <div className="dash-ops-card">
+                <span className="dash-ops-label">Lucro hoje</span>
+                <strong className="dash-ops-value">
+                  {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
+                    opsMetrics.todayProfit
+                  )}
+                </strong>
+              </div>
+            </section>
+
+            {/* INCLUSO DASHBOARD DA EQUIPE DE PRODUÇÃO PARA VERIFICAÇÃO DOS ATRASADOS */}
+            <section className="dash-late-box">
+              <div className="dash-late-head">
+                <h2>Pedidos atrasados</h2>
+                <a href="/producao" className="dash-late-link">
+                  Abrir Produção
+                </a>
+              </div>
+
+              {opsMetrics.lateOrders.length === 0 ? (
+                <p className="dash-late-empty">Nenhum pedido atrasado no momento.</p>
+              ) : (
+                <ul className="dash-late-list">
+                  {opsMetrics.lateOrders.map((o) => (
+                    <li key={o.id}>
+                      <div>
+                        <strong>#{o.order_number}</strong>
+                        <span>
+                          {' '}
+                          · {(o as { customer?: { full_name?: string } }).customer?.full_name ||
+                            'Cliente balcão'}
+                        </span>
+                      </div>
+                      <span className="dash-late-minutes">{o.minutes} min</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+
+
             {/* GRUPO 1: Resumo Financeiro (Faturamento, Ticket Médio, Lucro Líquido, Estoque em Valor) */}
             <section className="dash-section">
               <div className="dash-section-head">
@@ -375,9 +512,8 @@ export default function DashboardPage() {
                     }
                   >
                     <span
-                      className={`dash-chevron ${
-                        !openGroups.resumo_financeiro ? 'dash-chevron--closed' : ''
-                      }`}
+                      className={`dash-chevron ${!openGroups.resumo_financeiro ? 'dash-chevron--closed' : ''
+                        }`}
                     >
                       ▾
                     </span>
@@ -423,11 +559,10 @@ export default function DashboardPage() {
                       <div className="dash-kpi-top">
                         <p className="dash-kpi-label">Estoque em Valor</p>
                         <span
-                          className={`dash-kpi-pill ${
-                            summary.criticalStock.length > 0
-                              ? 'dash-kpi-pill--alert'
-                              : 'dash-kpi-pill--gold'
-                          }`}
+                          className={`dash-kpi-pill ${summary.criticalStock.length > 0
+                            ? 'dash-kpi-pill--alert'
+                            : 'dash-kpi-pill--gold'
+                            }`}
                         >
                           {summary.criticalStock.length} crítico(s)
                         </span>
@@ -446,9 +581,8 @@ export default function DashboardPage() {
                 <div className="dash-section-title-wrap">
                   <h2 className="dash-section-title">Itens Mais Vendidos & Estoque Crítico</h2>
                   <span
-                    className={`dash-badge ${
-                      summary.criticalStock.length > 0 ? 'dash-badge--alert' : ''
-                    }`}
+                    className={`dash-badge ${summary.criticalStock.length > 0 ? 'dash-badge--alert' : ''
+                      }`}
                   >
                     {summary.criticalStock.length} alerta(s) de estoque
                   </span>
@@ -467,9 +601,8 @@ export default function DashboardPage() {
                     }
                   >
                     <span
-                      className={`dash-chevron ${
-                        !openGroups.vendas_e_estoque ? 'dash-chevron--closed' : ''
-                      }`}
+                      className={`dash-chevron ${!openGroups.vendas_e_estoque ? 'dash-chevron--closed' : ''
+                        }`}
                     >
                       ▾
                     </span>
@@ -578,9 +711,8 @@ export default function DashboardPage() {
                     }
                   >
                     <span
-                      className={`dash-chevron ${
-                        !openGroups.pagamento_e_modalidade ? 'dash-chevron--closed' : ''
-                      }`}
+                      className={`dash-chevron ${!openGroups.pagamento_e_modalidade ? 'dash-chevron--closed' : ''
+                        }`}
                     >
                       ▾
                     </span>
@@ -709,9 +841,8 @@ export default function DashboardPage() {
                     }
                   >
                     <span
-                      className={`dash-chevron ${
-                        !openGroups.fiado_e_ranking ? 'dash-chevron--closed' : ''
-                      }`}
+                      className={`dash-chevron ${!openGroups.fiado_e_ranking ? 'dash-chevron--closed' : ''
+                        }`}
                     >
                       ▾
                     </span>
@@ -779,9 +910,8 @@ export default function DashboardPage() {
                                 <tr key={`${cust.name}-${index}`}>
                                   <td>
                                     <span
-                                      className={`dash-rank-pos ${
-                                        index < 3 ? 'dash-rank-pos--top3' : ''
-                                      }`}
+                                      className={`dash-rank-pos ${index < 3 ? 'dash-rank-pos--top3' : ''
+                                        }`}
                                     >
                                       {index + 1}
                                     </span>
