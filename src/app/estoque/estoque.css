@@ -241,7 +241,7 @@
   width: 100%;
   background-color: #fcf7f6;
   border: none;
-  border-bottom: 1px solid #ebd6d2;
+  border-bottom: 1px solid #b49892;
   padding: 12px 16px;
   display: flex;
   align-items: center;
@@ -262,7 +262,7 @@
 .estoque-group-meta {
   font-size: 12px;
   font-weight: 700;
-  color: #7a5448;
+  color: #bd350c;
 }
 
 /* Tabela */
@@ -271,7 +271,8 @@
   border: 1px solid #ebd6d2;
   border-radius: 13px;
   overflow: hidden;
-  box-shadow: 0 2px 10px rgba(58, 30, 36, 0.04);
+  box-shadow: 0 2px 10px rgba(58, 30, 36, 0.04);  
+  text-align: center;
 }
 
 .estoque-table-wrap {
@@ -282,6 +283,7 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
+  text-align: center; 
 }
 
 .estoque-table thead th {
@@ -293,7 +295,7 @@
   letter-spacing: 0.04em;
   padding: 10px 12px;
   border-bottom: 1px solid #e7d2ce;
-  text-align: left;
+  text-align: center;
   white-space: nowrap;
 }
 
@@ -309,7 +311,7 @@
 }
 
 .estoque-table tbody tr:nth-child(odd) {
-  background-color: #ebe5e5;
+  background-color: #ecf4fc;
 }
 
 .estoque-table tbody tr:nth-child(even) {
@@ -317,15 +319,15 @@
 }
 
 .estoque-table tbody tr:hover {
-  background-color: #aec7fd;
+  background-color: #bff7e4;
 }
 
 .estoque-table tbody tr.eq-row--critical, .estoque-table tbody tr.eq-row--critical:nth-child(even) {
-  background-color: #ffc8c8;
+  background-color: #fffed7;
 }
 
 .estoque-table tbody tr.eq-row--critical:hover {
-  background-color: #909bf0;
+  background-color: #ffa6c1;
 }
 
 .eq-col-check {
@@ -338,7 +340,7 @@
 }
 
 .eq-right {
-  text-align: right !important;
+  text-align: center !important;
   white-space: nowrap;
 }
 

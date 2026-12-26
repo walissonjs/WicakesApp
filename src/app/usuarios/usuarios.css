@@ -126,7 +126,7 @@
 
 .usuarios-table th,
 .usuarios-table td {
-  text-align: left;
+  text-align: center;
   padding: 0.75rem 0.5rem;
   border-bottom: 1px solid #f0e4e1;
   font-size: 0.92rem;
@@ -139,23 +139,30 @@
 
 .usuarios-badge {
   display: inline-block;
-  padding: 0.2rem 0.55rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 3rem;
+  font-size: 0.9rem;
   font-weight: 700;
+  text-align: center;
 }
 
 .usuarios-badge--admin {
-  background: #fde8ef;
-  color: #8b1538;
+  background: #f1e5e5;
+  padding-block: 0.3rem;
+  border: solid 0.1rem;
+  color: #973351;
 }
 
 .usuarios-badge--producao {
   background: #e8f1ff;
-  color: #1d4ed8;
+  padding-block: 0.3rem;
+  border: solid 0.1rem;
+  color: #1339a1;
 }
 
 .usuarios-badge--vendas {
-  background: #ecfdf5;
+  background: #d4fae8;
+  padding-block: 0.3rem;
+  border: solid 0.1rem;
   color: #047857;
 }

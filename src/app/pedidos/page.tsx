@@ -109,6 +109,17 @@ function getFeeByDistance(km: number, rules: DeliveryFeeRule[]): number | null {
   return Number(rules[rules.length - 1]?.fee) || 12
 }
 
+// Helper de Comparação de dia local
+function isSameLocalDay(iso: string, ref = new Date()): boolean {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return false
+  return (
+    d.getFullYear() === ref.getFullYear() &&
+    d.getMonth() === ref.getMonth() &&
+    d.getDate() === ref.getDate()
+  )
+}
+
 export default function PedidosPage() {
   const supabase = useMemo(() => createClient(), [])
 
@@ -128,6 +139,7 @@ export default function PedidosPage() {
   // Filtros
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('todos')
+  const [showAllHistory, setShowAllHistory] = useState(false)
 
   // Pop-up: Novo Pedido
   const [showNewModal, setShowNewModal] = useState(false)
@@ -315,6 +327,11 @@ export default function PedidosPage() {
     const term = search.toLowerCase().trim()
     return orders.filter((ord) => {
       if (statusFilter !== 'todos' && ord.status !== statusFilter) return false
+
+      if (statusFilter === 'todos' && !showAllHistory) {
+        if (!isSameLocalDay(ord.order_date)) return false
+      }
+
       if (!term) return true
       const numStr = `#${ord.order_number}`
       const custName = ord.customer?.full_name || ''
@@ -326,7 +343,7 @@ export default function PedidosPage() {
         custPhone.toLowerCase().includes(term)
       )
     })
-  }, [orders, search, statusFilter])
+  }, [orders, search, statusFilter, showAllHistory])
 
   function openNewOrderModal() {
     setCustomerMode(customers.length > 0 ? 'existing' : 'new')
@@ -513,6 +530,7 @@ export default function PedidosPage() {
   ])
 
   async function handleCreateOrder(e: React.FormEvent) {
+    e.preventDefault()
     if (modality === 'entrega') {
       const km = Math.max(0, parsePtNumber(distanceKmInput))
       if (km > MAX_DELIVERY_KM) {
@@ -527,7 +545,6 @@ export default function PedidosPage() {
         return
       }
     }
-    e.preventDefault()
     if (cart.length === 0) {
       setError('Adicione pelo menos um item do cardápio ao pedido.')
       return
@@ -732,6 +749,20 @@ export default function PedidosPage() {
     loadAllData()
   }
 
+  async function handleCopyWhatsAppMessage(
+    order: OrderRow,
+    kind: 'confirmado' | 'pronto' | 'saiu_entrega'
+  ) {
+    const text = buildWhatsAppMessage(order, kind, itemsByOrderId, formatBRL)
+    const ok = await copyTextToClipboard(text)
+
+    if (ok) {
+      notifySuccess('Mensagem copiada! É só colar no WhatsApp.')
+    } else {
+      setError('Não foi possível copiar automaticamente. Selecione e copie manualmente.')
+    }
+  }
+
   function renderStatusBadge(status: OrderStatus) {
     if (status === 'concluido') {
       return <span className="pd-badge pd-badge--concluido">Concluído</span>
@@ -741,6 +772,124 @@ export default function PedidosPage() {
     }
     return <span className="pd-badge pd-badge--producao">Em Produção</span>
   }
+
+  // Funções Auxiliares (Textos prontos)
+
+  function buildOrderItemsText(
+    order: OrderRow,
+    itemsByOrderId: Map<string, OrderItemRow[]>
+  ): string {
+    const lines = itemsByOrderId.get(order.id) || []
+    if (lines.length === 0) return '• (itens não encontrados)'
+
+    return lines
+      .map((line) => {
+        const name = line.menu_item?.name || 'Item'
+        const qty = Number(line.quantity || 0)
+        const unit = Number(line.unit_price || 0)
+        const sub = Number(line.subtotal || qty * unit)
+        return `• ${qty}x ${name} — ${new Intl.NumberFormat('pt-BR', {
+          style: 'currency',
+          currency: 'BRL',
+        }).format(sub)}`
+      })
+      .join('\n')
+  }
+
+  function buildPaymentText(order: OrderRow): string {
+    if (order.payment_method === 'pix') return 'Pix'
+    if (order.payment_method === 'dinheiro') return 'Dinheiro'
+    if (order.payment_method === 'fiado') return 'Fiado'
+    if (order.payment_method === 'cartao') {
+      const tipo = order.card_type === 'debito' ? 'Débito' : 'Crédito'
+      return `Cartão (${tipo})`
+    }
+    return order.payment_method
+  }
+
+  function buildWhatsAppMessage(
+    order: OrderRow,
+    kind: 'confirmado' | 'pronto' | 'saiu_entrega',
+    itemsByOrderId: Map<string, OrderItemRow[]>,
+    formatBRL: (v: number) => string
+  ): string {
+    const customerName = order.customer?.full_name || 'cliente'
+    const itemsText = buildOrderItemsText(order, itemsByOrderId)
+
+    const deliveryFee = Number(order.delivery_fee || 0)
+    const cardFee = Number(order.card_fee_value || 0)
+    const subtotal = Number(order.subtotal_products || 0)
+    const total = Number(order.total_amount || 0)
+
+    let header = ''
+    if (kind === 'confirmado') {
+      header = `Olá, ${customerName}! 🍕\nRecebemos o seu pedido *#${order.order_number}*.`
+    } else if (kind === 'pronto') {
+      header = `Olá, ${customerName}! ✅\nSeu pedido *#${order.order_number}* está *pronto para retirada*.`
+    } else {
+      header = `Olá, ${customerName}! 🛵\nSeu pedido *#${order.order_number}* *saiu para entrega*.`
+    }
+
+    const modalityText =
+      order.modality === 'entrega' ? 'Entrega' : 'Retirada no local'
+
+    let details = `
+*Itens:*
+${itemsText}
+
+Subtotal: ${formatBRL(subtotal)}`.trim()
+
+    if (order.modality === 'entrega' && deliveryFee > 0) {
+      details += `\nTaxa de entrega: ${formatBRL(deliveryFee)}`
+    }
+
+    if (order.payment_method === 'cartao' && cardFee > 0) {
+      const pct = Number(order.card_fee_percent || 0)
+      details += `\nTaxa da maquineta${pct ? ` (${pct}%)` : ''}: ${formatBRL(cardFee)}`
+    }
+
+    details += `\n*Total: ${formatBRL(total)}*`
+    details += `\nPagamento: ${buildPaymentText(order)}`
+    details += `\nModalidade: ${modalityText}`
+
+    if (order.modality === 'entrega' && order.delivery_address) {
+      details += `\nEndereço: ${order.delivery_address}`
+    }
+
+    if (order.observations?.trim()) {
+      details += `\nObs.: ${order.observations.trim()}`
+    }
+
+    const footer =
+      kind === 'confirmado'
+        ? '\n\nAssim que ficar pronto, avisamos por aqui.\nObrigado pela preferência — *WI CAKES* 🍰'
+        : '\n\nObrigado pela preferência — *WI CAKES* 🍰'
+
+    return `${header}\n\n${details}${footer}`
+  }
+
+  async function copyTextToClipboard(text: string): Promise<boolean> {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      // fallback antigo
+      try {
+        const el = document.createElement('textarea')
+        el.value = text
+        el.style.position = 'fixed'
+        el.style.left = '-9999px'
+        document.body.appendChild(el)
+        el.select()
+        const ok = document.execCommand('copy')
+        document.body.removeChild(el)
+        return ok
+      } catch {
+        return false
+      }
+    }
+  }
+
 
   return (
     <div className="wicakes-pedidos">
@@ -818,6 +967,17 @@ export default function PedidosPage() {
                 {tab.label}
               </button>
             ))}
+
+            {/* Aplicando Botão de Alternância para exibição de histórico completo ou do dia*/}
+            {statusFilter === 'todos' && (
+              <button
+                type="button"
+                onClick={() => setShowAllHistory((prev) => !prev)}
+                className={`pd-tab ${showAllHistory ? 'pd-tab--active' : ''}`}
+              >
+                {showAllHistory ? 'Somente Hoje' : 'Histórico Completo'}
+              </button>
+            )}
           </div>
         </div>
 
@@ -829,9 +989,11 @@ export default function PedidosPage() {
             </div>
           ) : filteredOrders.length === 0 ? (
             <div className="pedidos-empty">
-              <p className="pedidos-empty-title">Nenhum pedido encontrado</p>
+              <p className="pedidos-empty-title">Nenhum pedido encontrado ou registrado hoje!</p>
               <p className="pedidos-empty-copy">
-                Clique em “+ Novo Pedido” para lançar o primeiro pedido.
+                {statusFilter === 'todos' && !showAllHistory
+                  ? 'Nenhum pedido registrado hoje. Clique em “Histórico Completo” ou em “Novo Pedido”.'
+                  : 'Clique em “Novo Pedido” para lançar o primeiro pedido.'}
               </p>
             </div>
           ) : (
@@ -909,7 +1071,14 @@ export default function PedidosPage() {
                           >
                             Detalhes
                           </button>
-
+                          <button
+                            type="button"
+                            className="pd-btn pd-btn--gold-sm2"
+                            title="Copiar mensagem de pedido confirmado"
+                            onClick={() => handleCopyWhatsAppMessage(ord, 'confirmado')}
+                          >
+                            WhatsApp
+                          </button>
                           {ord.status === 'em_producao' && (
                             <>
                               <button
@@ -1261,7 +1430,7 @@ export default function PedidosPage() {
                   </>
                 )}
 
-{/* MENU POP-UP PARA AVISO AO USUÁRIO (TAXA DE ENTREGA) */}
+                {/* MENU POP-UP PARA AVISO AO USUÁRIO (TAXA DE ENTREGA) */}
                 {modality === 'entrega' && orderDraftTotals.outOfRange && (
                   <div
                     className="pd-alert pd-alert--error"
@@ -1445,6 +1614,41 @@ export default function PedidosPage() {
             <div className="pd-modal-foot">
               {detailOrder.status === 'em_producao' && (
                 <>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: '8px',
+                      width: '100%',
+                      marginBottom: '10px',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className="pd-btn pd-btn--gold-sm"
+                      onClick={() => handleCopyWhatsAppMessage(detailOrder, 'confirmado')}
+                    >
+                      Copiar: Confirmado
+                    </button>
+
+                    <button
+                      type="button"
+                      className="pd-btn pd-btn--gold-sm"
+                      onClick={() => handleCopyWhatsAppMessage(detailOrder, 'pronto')}
+                    >
+                      Copiar: Pronto p/ retirada
+                    </button>
+
+                    {detailOrder.modality === 'entrega' && (
+                      <button
+                        type="button"
+                        className="pd-btn pd-btn--gold-sm"
+                        onClick={() => handleCopyWhatsAppMessage(detailOrder, 'saiu_entrega')}
+                      >
+                        Copiar: Saiu p/ entrega
+                      </button>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => handleChangeStatus(detailOrder, 'concluido')}

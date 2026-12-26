@@ -26,9 +26,10 @@ const NAV_ITEMS: NavLinkItem[] = [
   { href: '/estoque', label: 'ESTOQUE', roles: ['admin', 'producao'] },
   { href: '/receitas', label: 'RECEITAS', roles: ['admin'] },
   { href: '/cardapio', label: 'CARDÁPIO', roles: ['admin', 'vendas'] },
-  { href: '/pedidos', label: 'PEDIDOS', roles: ['admin', 'vendas', 'producao'] },
+  { href: '/pedidos', label: 'PEDIDOS', roles: ['admin', 'vendas'] },
   { href: '/dashboard', label: 'DASHBOARD', roles: ['admin'] },
   { href: '/usuarios', label: 'USUÁRIOS', roles: ['admin'] },
+  { href: '/producao', label: 'PRODUÇÃO', roles: ['admin', 'producao']},
 ]
 
 function mapRoleDisplay(rawRole: unknown): {

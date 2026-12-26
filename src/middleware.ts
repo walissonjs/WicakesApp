@@ -12,16 +12,30 @@ function mapDbRoleToAppRole(rawRole: unknown): AppRole {
     normalized === 'producao' ||
     normalized === 'produção'
   ) {
-    return 'producao'
+    return 'producao' // Cozinha / Produção
   }
   return 'vendas' // atendente e demais
 }
 
 // Rotas permitidas por perfil
 const ROLE_ROUTES: Record<AppRole, string[]> = {
-  admin: ['/', '/estoque', '/receitas', '/cardapio', '/pedidos', '/dashboard', '/usuarios'],
-  producao: ['/', '/estoque', '/pedidos'],
-  vendas: ['/', '/cardapio', '/pedidos'],
+  admin: ['/',
+    '/estoque',
+    '/receitas',
+    '/cardapio',
+    '/pedidos',
+    '/dashboard',
+    '/usuarios',
+    '/producao'],
+
+  producao: ['/',
+    '/estoque',
+    '/pedidos',
+    '/producao'],
+
+  vendas: ['/',
+    '/cardapio',
+    '/pedidos'],
 }
 
 function canAccessRoute(role: AppRole, pathname: string): boolean {
@@ -72,7 +86,7 @@ export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
 
   const isPublicRoute =
-    pathname === '/login' || pathname === '/redefinir-senha' || 
+    pathname === '/login' || pathname === '/redefinir-senha' ||
     pathname.startsWith('/api/')
 
   // Não logado → só rotas públicas

@@ -152,18 +152,32 @@ export default function ReceitasPage() {
   }, [products])
 
   const recipeCostsMap = useMemo(() => {
-    const map = new Map<string, number>()
-    recipes.forEach((r) => map.set(r.id, 0))
+    const groupedByRecipeAndProduct = new Map<string, Map<string, number>>()
+    recipes.forEach((r) => groupedByRecipeAndProduct.set(r.id, new Map()))
 
     allIngredients.forEach((ing) => {
+      const recipeMap = groupedByRecipeAndProduct.get(ing.recipe_id)
+      if (!recipeMap) return
+
       const prod = productMap.get(ing.product_id)
       const unitCost = prod ? Number(prod.average_cost) : 0
-      const partial = Number(ing.quantity) * unitCost
-      map.set(ing.recipe_id, (map.get(ing.recipe_id) || 0) + partial)
+      const partial = Number(ing.quantity || 0) * unitCost
+      recipeMap.set(ing.product_id, (recipeMap.get(ing.product_id) || 0) + partial)
+    })
+
+    const map = new Map<string, number>()
+    groupedByRecipeAndProduct.forEach((recipeMap, recipeId) => {
+      let total = 0
+      recipeMap.forEach((partial) => {
+        total += partial
+      })
+      map.set(recipeId, total)
     })
 
     return map
   }, [recipes, allIngredients, productMap])
+
+
 
   const filteredRecipes = useMemo(() => {
     const term = search.toLowerCase().trim()
@@ -178,19 +192,50 @@ export default function ReceitasPage() {
 
   const selectedIngredients = useMemo(() => {
     if (!selectedRecipe) return []
-    return allIngredients
-      .filter((ing) => ing.recipe_id === selectedRecipe.id)
-      .map((ing) => {
-        const prod = productMap.get(ing.product_id)
-        const unitCost = prod ? Number(prod.average_cost) : 0
-        const partialCost = Number(ing.quantity) * unitCost
-        return {
-          ...ing,
+
+    const grouped = new Map<
+      string, {
+        id: string
+        recipe_id: string
+        product_id: string
+        quantity: number
+        unit: string
+        product?: Product
+        partialCost: number
+      }
+    >()
+
+    for (const ing of allIngredients) {
+      if (ing.recipe_id !== selectedRecipe.id) continue
+
+      const prod = productMap.get(ing.product_id)
+      const unitCost = prod ? Number(prod.average_cost) : 0
+      const qty = Number(ing.quantity) || 0
+      const partial = qty * unitCost
+      const unit = prod?.unit || ing.unit
+
+      const current = grouped.get(ing.product_id)
+      if (current) {
+        current.quantity = Number((current.quantity + qty).toFixed(3))
+        current.partialCost = Number((current.partialCost + partial).toFixed(6))
+      } else {
+        grouped.set(ing.product_id, {
+          id: ing.id,
+          recipe_id: ing.recipe_id,
+          product_id: ing.product_id,
+          quantity: qty,
+          unit,
           product: prod,
-          unitCost,
-          partialCost,
-        }
-      })
+          partialCost: partial,
+        })
+      }
+    }
+
+    return Array.from(grouped.values())
+      .map((item) => ({
+        ...item,
+        unitCost: item.quantity > 0 ? item.partialCost / item.quantity : 0,
+      }))
       .sort((a, b) => (a.product?.name || '').localeCompare(b.product?.name || ''))
   }, [selectedRecipe, allIngredients, productMap])
 
@@ -416,10 +461,15 @@ export default function ReceitasPage() {
   }
 
   async function handleRemoveIngredient(ingredientId: string) {
-    const { error: deleteError } = await supabase
-      .from('recipe_ingredients')
-      .delete()
-      .eq('id', ingredientId)
+    const targetItem = selectedIngredients.find((item) => item.id === ingredientId)
+    const query = supabase.from('recipe_ingredients').delete()
+
+    const { error: deleteError } =
+      selectedRecipe && targetItem
+        ? await query
+            .eq('recipe_id', selectedRecipe.id)
+            .eq('product_id', targetItem.product_id)
+        : await query.eq('id', ingredientId)
 
     if (deleteError) {
       console.error(deleteError)
@@ -453,14 +503,14 @@ export default function ReceitasPage() {
     return [...list].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
   }, [products, includeResale])
 
-useEffect(() => {
-  if (
-    selectedProductId &&
-    !productsForIngredients.some((p) => p.id === selectedProductId)
-  ) {
-    setSelectedProductId(productsForIngredients[0]?.id ?? '')
-  }
-}, [productsForIngredients, selectedProductId])
+  useEffect(() => {
+    if (
+      selectedProductId &&
+      !productsForIngredients.some((p) => p.id === selectedProductId)
+    ) {
+      setSelectedProductId(productsForIngredients[0]?.id ?? '')
+    }
+  }, [productsForIngredients, selectedProductId])
 
   return (
     <div className="receitas-page">
@@ -684,7 +734,7 @@ useEffect(() => {
                             />
                             Incluir itens de revenda (para combos)
                           </label>
-                          
+
                           <select
                             value={selectedProductId}
                             onChange={(e) => {
